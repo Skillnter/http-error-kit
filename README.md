@@ -1,25 +1,36 @@
 # Http Error Kit
 
 `http-error-kit` is a versatile and customizable error handling library for JavaScript and TypeScript applications. It provides a collection of HTTP error classes that can be tailored to fit various formatting needs, both globally and on a per-instance basis.
-
-![GitHub Workflow Status](https://img.shields.io/github/actions/workflow/status/skillnter/http-error-kit/main.yml)
+<!-- Package, Size & License -->
 [![npm version](https://img.shields.io/npm/v/http-error-kit?color=brightgreen)](https://www.npmjs.com/package/http-error-kit)
+![npm](https://img.shields.io/npm/dy/http-error-kit)
+[![Bundle Size](https://img.shields.io/bundlejs/size/http-error-kit)](https://bundlejs.com/?q=http-error-kit)
 [![Dependencies](https://img.shields.io/badge/dependencies-1-brightgreen.svg)](https://www.npmjs.com/package/http-error-kit)
-[![Bundle Size](https://img.shields.io/bundlephobia/minzip/http-error-kit)](https://bundlephobia.com/package/http-error-kit)
-[![GitHub license](https://img.shields.io/github/license/skillnter/http-error-kit?color=brightgreen)](LICENSE)
-[![GitHub Issues](https://img.shields.io/github/issues/Skillnter/http-error-kit)](https://github.com/Skillnter/http-error-kit/issues)
+[![GitHub license](https://img.shields.io/github/license/skillnter/http-error-kit?color=brightgreen)](LICENSE)<!-- Package, Size & License --><!-- CI, Quality & Security -->
+![GitHub Workflow Status](https://img.shields.io/github/actions/workflow/status/skillnter/http-error-kit/main.yml)
 [![Codacy Badge](https://app.codacy.com/project/badge/Coverage/b55bf0140f674909814b8baea8ec8b16)](https://app.codacy.com/gh/Skillnter/http-error-kit/dashboard?utm_source=gh&utm_medium=referral&utm_content=&utm_campaign=Badge_coverage)
 [![Codacy Badge](https://app.codacy.com/project/badge/Grade/b55bf0140f674909814b8baea8ec8b16)](https://app.codacy.com/gh/Skillnter/http-error-kit/dashboard?utm_source=gh&utm_medium=referral&utm_content=&utm_campaign=Badge_grade)
-![npms.io (final)](https://img.shields.io/npms-io/maintenance-score/http-error-kit?color=brightgreen)
-![npm](https://img.shields.io/npm/dy/http-error-kit)
+[![Socket Badge](https://socket.dev/api/badge/npm/package/http-error-kit/)](https://socket.dev/npm/package/http-error-kit/overview/)
+[![Known Vulnerabilities](https://snyk.io/test/npm/http-error-kit/badge.svg)](https://snyk.io/test/npm/http-error-kit)
+[![GitHub Issues](https://img.shields.io/github/issues/Skillnter/http-error-kit)](https://github.com/Skillnter/http-error-kit/issues)<!-- CI, Quality & Security -->
+---
+<!-- Runtimes & Compatibility -->
+![Node.js](https://img.shields.io/badge/Node.js-339933?logo=nodedotjs&logoColor=white)
+![Bun](https://img.shields.io/badge/Bun-000000?logo=bun&logoColor=white)
+![Deno](https://img.shields.io/badge/Deno-000000?logo=deno&logoColor=white)
+![Cloudflare Workers](https://img.shields.io/badge/Cloudflare%20Workers-F38020?logo=cloudflareworkers&logoColor=white)
+![Vercel Edge](https://img.shields.io/badge/Vercel%20Edge-000000?logo=vercel&logoColor=white)
+![Web Standards](https://img.shields.io/badge/Web%20Standards-Fetch%20API-0284c7)
+![Node Agnostic](https://img.shields.io/badge/Runtime-Node--Agnostic-22c55e)<!-- Runtimes & Compatibility --><!-- Specs, Types & Docs -->
 ![NPM Type Definitions](https://img.shields.io/npm/types/http-error-kit)
-[![Socket Badge](https://socket.dev/api/badge/npm/package/http-error-kit/1.5.0)](https://socket.dev/npm/package/http-error-kit/overview/1.5.0)
+![Module](https://img.shields.io/badge/Module-ESM%20%2B%20CJS-blue)
+![RFC 9457](https://img.shields.io/badge/RFC%209457-Problem%20Details-6366f1)<!-- Specs, Types & Docs --><!-- Sponsorship & Funding -->
 [![GitHub Pages](https://img.shields.io/badge/GitHub%20Pages-121013?logo=github&logoColor=white)](https://skillnter.github.io/http-error-kit/)
 [![Github Sponsors](https://img.shields.io/badge/GitHub%20Sponsors-30363D?&logo=GitHub-Sponsors&logoColor=EA4AAA)](https://github.com/sponsors/Skillnter)
 [![Open Collective](https://img.shields.io/badge/Open%20Collective-3385FF?logo=open-collective&logoColor=white)](https://opencollective.com/http-error-kit)
 [![Buy Me A Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-ffdd00?&logo=buy-me-a-coffee&logoColor=black)](https://www.buymeacoffee.com/skillnter)
 [![Patreon](https://img.shields.io/badge/Patreon-F96854?logo=patreon&logoColor=white)](https://www.patreon.com/skillnter)
-[![PayPal](https://img.shields.io/badge/PayPal-003087?logo=paypal&logoColor=fff)](https://www.paypal.me/skillnte)
+[![PayPal](https://img.shields.io/badge/PayPal-003087?logo=paypal&logoColor=fff)](https://www.paypal.me/skillnte)<!-- Sponsorship & Funding -->
 
 ## Features
 
