@@ -71,7 +71,7 @@ KitHttpErrorConfig.useProblemDetails();
 const err = new NotFoundError("Item not found", "https://example.com/items/42");
 console.log(err.toJSON());
 // {
-//   type: "https://httpstatuses.com/404",
+//   type: "https://www.rfc-editor.org/rfc/rfc9110.html#section-15.5.5",
 //   title: "Not Found",
 //   status: 404,
 //   detail: "https://example.com/items/42"
