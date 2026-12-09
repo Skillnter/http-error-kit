@@ -1321,7 +1321,7 @@ describe("*** Testing rfcProblemDetailsFormatter and useRfcProblemDetails ***", 
             "Resource Not Found",
             undefined
         ) as any;
-        expect(result.type).toBe("https://httpstatuses.com/404");
+        expect(result.type).toBe("https://www.rfc-editor.org/rfc/rfc9110.html#section-15.5.5");
         expect(result.title).toBe("Resource Not Found");
         expect(result.status).toBe(404);
         expect(result.detail).toBeUndefined();
@@ -1386,7 +1386,7 @@ describe("*** Testing rfcProblemDetailsFormatter and useRfcProblemDetails ***", 
             "/items/42"
         );
         const json = JSON.parse(JSON.stringify(error));
-        expect(json.type).toBe("https://httpstatuses.com/404");
+        expect(json.type).toBe("https://www.rfc-editor.org/rfc/rfc9110.html#section-15.5.5");
         expect(json.title).toBe("Not Found");
         expect(json.status).toBe(404);
         expect(json.detail).toBe("Target item not found");
@@ -1408,7 +1408,7 @@ describe("*** Testing rfcProblemDetailsFormatter and useRfcProblemDetails ***", 
             "/api/v1/register"
         );
         const json = JSON.parse(JSON.stringify(error));
-        expect(json.type).toBe("https://httpstatuses.com/400");
+        expect(json.type).toBe("https://www.rfc-editor.org/rfc/rfc9110.html#section-15.5.1");
         expect(json.title).toBe("Bad Request");
         expect(json.status).toBe(400);
         expect(json.detail).toBe("Missing required payload");
@@ -1487,7 +1487,7 @@ describe("*** Testing KitHttpError Headers and toResponse ***", function () {
         );
 
         const body = await response.json();
-        expect(body.type).toBe("https://httpstatuses.com/400");
+        expect(body.type).toBe("https://www.rfc-editor.org/rfc/rfc9110.html#section-15.5.1");
         expect(body.title).toBe("Bad Request");
         expect(body.status).toBe(400);
         expect(body.detail).toBe("Invalid email format");

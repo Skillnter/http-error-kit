@@ -1,6 +1,7 @@
 import {
     CODES as STATUS_CODES,
     getStatusDescription,
+    getStatusReferenceUrl,
 } from "http-response-status-code";
 import { IFormatter } from "./types/formatter.type";
 import { IRawInput } from "./interfaces/input.interface";
@@ -24,12 +25,6 @@ let useKitHttpErrors = false;
  * @constant {number}
  */
 const EMPTY_ARRAY_LENGTH = 0;
-
-/**
- * A default base URI for HTTP status codes in RFC Problem Details.
- * @constant {string}
- */
-const DEFAULT_RFC_TYPE_URI = "https://httpstatuses.com/";
 
 /**
  * Represents a customizable error with a status code, message, and optional details.
@@ -349,6 +344,8 @@ export const isKitError = (
 /**
  * Built-in formatter adhering to the RFC 7807 / RFC 9457 Problem Details standard for HTTP APIs.
  * Converts status code, message, details, and optional instance arguments into a standardized Problem Details object.
+ * The `type` is the specification of the status code from the IANA HTTP Status Code Registry
+ * (e.g. RFC 9110, Section 15.5.5 for `404`), or the registry itself for unregistered codes.
  *
  * @param {number} statusCode - The HTTP status code.
  * @param {string} message - A human-readable summary of the problem type.
@@ -372,7 +369,7 @@ export const problemDetailsFormatter: IFormatter = (
     const [firstArg] = args;
 
     const problem: IRfcProblemDetails = {
-        type: `${DEFAULT_RFC_TYPE_URI}${statusCode}`,
+        type: getStatusReferenceUrl(statusCode),
         title: message,
         status: statusCode,
     };

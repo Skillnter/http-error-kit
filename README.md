@@ -27,7 +27,7 @@
 ![RFC 9457](https://img.shields.io/badge/RFC%209457-Problem%20Details-6366f1)<!-- Specs, Types & Docs --><!-- Sponsorship & Funding -->
 [![GitHub Pages](https://img.shields.io/badge/GitHub%20Pages-121013?logo=github&logoColor=white)](https://skillnter.github.io/http-error-kit/)
 [![Github Sponsors](https://img.shields.io/badge/GitHub%20Sponsors-30363D?&logo=GitHub-Sponsors&logoColor=EA4AAA)](https://github.com/sponsors/Skillnter)
-[![Open Collective](https://img.shields.io/badge/Open%20Collective-3385FF?logo=open-collective&logoColor=white)](https://opencollective.com/http-error-kit)
+[![Open Collective](https://img.shields.io/badge/Open%20Collective-3385FF?logo=open-collective&logoColor=white)](https://opencollective.com/skillnter)
 [![Buy Me A Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-ffdd00?&logo=buy-me-a-coffee&logoColor=black)](https://www.buymeacoffee.com/skillnter)
 [![Patreon](https://img.shields.io/badge/Patreon-F96854?logo=patreon&logoColor=white)](https://www.patreon.com/skillnter)
 [![PayPal](https://img.shields.io/badge/PayPal-003087?logo=paypal&logoColor=fff)](https://www.paypal.me/skillnte)<!-- Sponsorship & Funding -->
@@ -413,7 +413,7 @@ KitHttpErrorConfig.configureFormatter(problemDetailsFormatter);
 
 ```json
 {
-    "type": "https://httpstatuses.com/404",
+    "type": "https://www.rfc-editor.org/rfc/rfc9110.html#section-15.5.5",
     "title": "User Not Found",
     "status": 404,
     "detail": "User with ID 42 does not exist",
@@ -421,6 +421,7 @@ KitHttpErrorConfig.configureFormatter(problemDetailsFormatter);
 }
 ```
 
+- `type` links to the specification that defines the status code, as listed in the [IANA HTTP Status Code Registry](https://www.iana.org/assignments/http-status-codes/http-status-codes.xhtml) (e.g. RFC 9110, Section 15.5.5 for `404`). Codes that are not registered, such as `419`, link to the registry itself.
 - When `details` is a `string`, it is mapped to `detail`.
 - When `details` is an `object` or `array`, it is mapped to `invalidParams`.
 - When an extra string argument is passed, it is mapped to `instance`.
@@ -1682,6 +1683,10 @@ console.log(new KitHttpError(400, "Bad Request", {}).setFormatter(formatter));
 
 The original author of the project is [Himanshu Bansal][skillnter]
 
+## For Enterprise
+
+Available as part of the [Tidelift Subscription](https://tidelift.com/subscription/pkg/npm-http-error-kit?utm_source=npm-http-error-kit&utm_medium=referral&utm_campaign=enterprise). Tidelift gives you commercial support and maintenance for the open-source dependencies you use, and pays the maintainers of the exact packages you depend on.
+
 ## Donations
 
 **This is all voluntary work**, so if you want to support my efforts you can
@@ -1690,7 +1695,7 @@ The original author of the project is [Himanshu Bansal][skillnter]
 -   [Paypal](https://www.paypal.me/skillnte)
 -   [GitHub Sponsor](https://github.com/sponsors/Skillnter)
 -   [Patreon](https://www.patreon.com/skillnter)
--   [Open Collective](https://opencollective.com/http-error-kit)
+-   [Open Collective](https://opencollective.com/skillnter)
 
 You can also use the following:
 

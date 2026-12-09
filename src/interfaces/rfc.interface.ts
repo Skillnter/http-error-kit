@@ -8,7 +8,7 @@
  * @example
  * ```typescript
  * const problem: IRfcProblemDetails = {
- *     type: "https://httpstatuses.com/404",
+ *     type: "https://www.rfc-editor.org/rfc/rfc9110.html#section-15.5.5",
  *     title: "Not Found",
  *     status: 404,
  *     detail: "User with ID 123 not found"
