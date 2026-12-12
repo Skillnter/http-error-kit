@@ -3,6 +3,10 @@ import {
     getStatusDescription,
 } from "http-response-status-code";
 import { IRawInput } from "./interfaces/input.interface";
+import { KIT_ERROR_BRAND } from "./constants/kit-error-brand.constant";
+import { acceptDynamicKind, kitErrorKind } from "./utils/kit-brand.util";
+import { nameError } from "./utils/error-name.util";
+import { toFetchResponse } from "./utils/fetch-response.util";
 
 /**
  * Represents a general error with a status code, message, and optional details.
@@ -46,6 +50,16 @@ export class KitGeneralError extends Error {
     private rawInputs: IRawInput;
 
     /**
+     * Brand shared by every build and copy of http-error-kit, so `isKitGeneralError()`
+     * recognises this error even where `instanceof KitGeneralError` fails (an error
+     * created by the ES module build and checked by the CommonJS build, or the reverse).
+     * @internal
+     */
+    get [KIT_ERROR_BRAND](): "general" {
+        return "general";
+    }
+
+    /**
      * Initializes a new instance of the KitGeneralError class.
      * @param {number} statusCode - The HTTP status code associated with the error.
      * @param {string} message - A human-readable error message.
@@ -55,10 +69,11 @@ export class KitGeneralError extends Error {
         /* istanbul ignore next */
         super(message);
         this.statusCode = statusCode;
-        this.message = message.toString();
+        this.message = String(message);
         this.details = details;
         this.rawInputs = { statusCode, message, details, args: [] };
-        Object.setPrototypeOf(this, KitGeneralError.prototype);
+        Object.setPrototypeOf(this, new.target.prototype);
+        nameError(this, "KitGeneralError", KitGeneralError, new.target);
     }
 
     /**
@@ -128,44 +143,24 @@ export class KitGeneralError extends Error {
      * ```
      */
     toResponse(init?: ResponseInit): Response {
-        if (typeof Response === "undefined") {
-            throw new ReferenceError(
-                "Response is not defined in this environment. Ensure global fetch/Response is available (Node.js 18+ or a polyfill)."
-            );
-        }
-
-        const bodyData = this.toJSON();
-        const body = JSON.stringify(bodyData);
-        const status = this.statusCode;
-
-        const headers = new Headers();
-        headers.set("Content-Type", "application/json");
-
-        if (this.headers) {
-            const instanceHeaders = new Headers(this.headers);
-            instanceHeaders.forEach((val, key) => {
-                headers.set(key, val);
-            });
-        }
-
-        if (init?.headers) {
-            const initHeaders = new Headers(init.headers);
-            initHeaders.forEach((val, key) => {
-                headers.set(key, val);
-            });
-        }
-
-        return new Response(body, {
-            ...init,
-            status,
-            headers,
-        });
+        return toFetchResponse(
+            this.toJSON(),
+            this.statusCode,
+            this.headers,
+            init
+        );
     }
 }
 
+// Root-class errors (`new NotFoundError()` from "http-error-kit") created while no
+// global formatter is set are KitGeneralError-based too: `instanceof KitGeneralError`
+// is true for them, as in 1.x.
+acceptDynamicKind(KitGeneralError, "general");
+
 /**
- * Type guard that checks if an unknown value is an instance of KitGeneralError.
- * Uses both instanceof and structural check for resilience across different module realms.
+ * Type guard that checks if an unknown value is a KitGeneralError.
+ * Works across the ES module and CommonJS builds and across copies of this package:
+ * it checks the shared brand, and falls back to the shape of errors created by 1.x.
  *
  * @param {unknown} error - The value to check.
  * @returns {boolean} True if the error is a KitGeneralError, false otherwise.
@@ -179,14 +174,16 @@ export class KitGeneralError extends Error {
  * }
  * ```
  */
-export const isKitGeneralError = (
-    error: unknown
-): error is KitGeneralError => {
+export const isKitGeneralError = (error: unknown): error is KitGeneralError => {
+    // A branded error (2.x, from any build or copy) is decided by its brand alone.
+    const kind = kitErrorKind(error);
+    if (kind !== undefined) {
+        return kind === "general";
+    }
+    // Unbranded: this copy's classes, or the shape of an error created by 1.x.
     return (
         error instanceof KitGeneralError ||
-        (typeof error === "object" &&
-            error !== null &&
-            error instanceof Error &&
+        (error instanceof Error &&
             typeof (error as KitGeneralError).getInputs === "function" &&
             typeof (error as KitGeneralError).toJSON === "function" &&
             !("setFormatter" in error) &&
@@ -214,7 +211,7 @@ export class BadRequestError extends KitGeneralError {
         message =
             message ??
             /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_400).toString();
+            String(getStatusDescription(STATUS_CODES.HTTP_CODE_400));
         /* istanbul ignore next */
         super(
             /* eslint-disable-next-line */
@@ -222,7 +219,7 @@ export class BadRequestError extends KitGeneralError {
             message,
             details
         );
-        Object.setPrototypeOf(this, BadRequestError.prototype);
+        nameError(this, "BadRequestError", BadRequestError, new.target);
     }
 }
 
@@ -246,7 +243,7 @@ export class UnauthorizedError extends KitGeneralError {
         message =
             message ??
             /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_401).toString();
+            String(getStatusDescription(STATUS_CODES.HTTP_CODE_401));
         /* istanbul ignore next */
         super(
             /* eslint-disable-next-line */
@@ -254,7 +251,7 @@ export class UnauthorizedError extends KitGeneralError {
             message,
             details
         );
-        Object.setPrototypeOf(this, UnauthorizedError.prototype);
+        nameError(this, "UnauthorizedError", UnauthorizedError, new.target);
     }
 }
 
@@ -278,7 +275,7 @@ export class PaymentRequiredError extends KitGeneralError {
         message =
             message ??
             /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_402).toString();
+            String(getStatusDescription(STATUS_CODES.HTTP_CODE_402));
         /* istanbul ignore next */
         super(
             /* eslint-disable-next-line */
@@ -286,7 +283,12 @@ export class PaymentRequiredError extends KitGeneralError {
             message,
             details
         );
-        Object.setPrototypeOf(this, PaymentRequiredError.prototype);
+        nameError(
+            this,
+            "PaymentRequiredError",
+            PaymentRequiredError,
+            new.target
+        );
     }
 }
 
@@ -310,7 +312,7 @@ export class ForbiddenError extends KitGeneralError {
         message =
             message ??
             /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_403).toString();
+            String(getStatusDescription(STATUS_CODES.HTTP_CODE_403));
         /* istanbul ignore next */
         super(
             /* eslint-disable-next-line */
@@ -318,7 +320,7 @@ export class ForbiddenError extends KitGeneralError {
             message,
             details
         );
-        Object.setPrototypeOf(this, ForbiddenError.prototype);
+        nameError(this, "ForbiddenError", ForbiddenError, new.target);
     }
 }
 
@@ -342,7 +344,7 @@ export class NotFoundError extends KitGeneralError {
         message =
             message ??
             /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_404).toString();
+            String(getStatusDescription(STATUS_CODES.HTTP_CODE_404));
         /* istanbul ignore next */
         super(
             /* eslint-disable-next-line */
@@ -350,7 +352,7 @@ export class NotFoundError extends KitGeneralError {
             message,
             details
         );
-        Object.setPrototypeOf(this, NotFoundError.prototype);
+        nameError(this, "NotFoundError", NotFoundError, new.target);
     }
 }
 
@@ -374,7 +376,7 @@ export class MethodNotAllowedError extends KitGeneralError {
         message =
             message ??
             /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_405).toString();
+            String(getStatusDescription(STATUS_CODES.HTTP_CODE_405));
         /* istanbul ignore next */
         super(
             /* eslint-disable-next-line */
@@ -382,7 +384,12 @@ export class MethodNotAllowedError extends KitGeneralError {
             message,
             details
         );
-        Object.setPrototypeOf(this, MethodNotAllowedError.prototype);
+        nameError(
+            this,
+            "MethodNotAllowedError",
+            MethodNotAllowedError,
+            new.target
+        );
     }
 }
 
@@ -406,7 +413,7 @@ export class NotAcceptableError extends KitGeneralError {
         message =
             message ??
             /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_406).toString();
+            String(getStatusDescription(STATUS_CODES.HTTP_CODE_406));
         /* istanbul ignore next */
         super(
             /* eslint-disable-next-line */
@@ -414,7 +421,7 @@ export class NotAcceptableError extends KitGeneralError {
             message,
             details
         );
-        Object.setPrototypeOf(this, NotAcceptableError.prototype);
+        nameError(this, "NotAcceptableError", NotAcceptableError, new.target);
     }
 }
 
@@ -438,7 +445,7 @@ export class ProxyAuthenticationRequiredError extends KitGeneralError {
         message =
             message ??
             /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_407).toString();
+            String(getStatusDescription(STATUS_CODES.HTTP_CODE_407));
         /* istanbul ignore next */
         super(
             /* eslint-disable-next-line */
@@ -446,7 +453,12 @@ export class ProxyAuthenticationRequiredError extends KitGeneralError {
             message,
             details
         );
-        Object.setPrototypeOf(this, ProxyAuthenticationRequiredError.prototype);
+        nameError(
+            this,
+            "ProxyAuthenticationRequiredError",
+            ProxyAuthenticationRequiredError,
+            new.target
+        );
     }
 }
 
@@ -470,7 +482,7 @@ export class RequestTimeoutError extends KitGeneralError {
         message =
             message ??
             /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_408).toString();
+            String(getStatusDescription(STATUS_CODES.HTTP_CODE_408));
         /* istanbul ignore next */
         super(
             /* eslint-disable-next-line */
@@ -478,7 +490,7 @@ export class RequestTimeoutError extends KitGeneralError {
             message,
             details
         );
-        Object.setPrototypeOf(this, RequestTimeoutError.prototype);
+        nameError(this, "RequestTimeoutError", RequestTimeoutError, new.target);
     }
 }
 
@@ -502,7 +514,7 @@ export class ConflictError extends KitGeneralError {
         message =
             message ??
             /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_409).toString();
+            String(getStatusDescription(STATUS_CODES.HTTP_CODE_409));
         /* istanbul ignore next */
         super(
             /* eslint-disable-next-line */
@@ -510,7 +522,7 @@ export class ConflictError extends KitGeneralError {
             message,
             details
         );
-        Object.setPrototypeOf(this, ConflictError.prototype);
+        nameError(this, "ConflictError", ConflictError, new.target);
     }
 }
 
@@ -534,7 +546,7 @@ export class GoneError extends KitGeneralError {
         message =
             message ??
             /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_410).toString();
+            String(getStatusDescription(STATUS_CODES.HTTP_CODE_410));
         /* istanbul ignore next */
         super(
             /* eslint-disable-next-line */
@@ -542,7 +554,7 @@ export class GoneError extends KitGeneralError {
             message,
             details
         );
-        Object.setPrototypeOf(this, GoneError.prototype);
+        nameError(this, "GoneError", GoneError, new.target);
     }
 }
 
@@ -566,7 +578,7 @@ export class LengthRequiredError extends KitGeneralError {
         message =
             message ??
             /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_411).toString();
+            String(getStatusDescription(STATUS_CODES.HTTP_CODE_411));
         /* istanbul ignore next */
         super(
             /* eslint-disable-next-line */
@@ -574,7 +586,7 @@ export class LengthRequiredError extends KitGeneralError {
             message,
             details
         );
-        Object.setPrototypeOf(this, LengthRequiredError.prototype);
+        nameError(this, "LengthRequiredError", LengthRequiredError, new.target);
     }
 }
 
@@ -598,7 +610,7 @@ export class PreconditionFailedError extends KitGeneralError {
         message =
             message ??
             /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_412).toString();
+            String(getStatusDescription(STATUS_CODES.HTTP_CODE_412));
         /* istanbul ignore next */
         super(
             /* eslint-disable-next-line */
@@ -606,22 +618,27 @@ export class PreconditionFailedError extends KitGeneralError {
             message,
             details
         );
-        Object.setPrototypeOf(this, PreconditionFailedError.prototype);
+        nameError(
+            this,
+            "PreconditionFailedError",
+            PreconditionFailedError,
+            new.target
+        );
     }
 }
 
 /**
- * Creates a new instance of the KitGeneralError class with a status code of 413, Request Entity Too Large.
+ * Creates a new instance of the KitGeneralError class with a status code of 413, Content Too Large.
  * @extends KitGeneralError
  *
  * @example
  * ```typescript
- * throw new RequestTooLongError("Operation failed", { code: "RequestTooLongError" });
+ * throw new ContentTooLargeError("Operation failed", { code: "ContentTooLargeError" });
  * ```
  */
-export class RequestTooLongError extends KitGeneralError {
+export class ContentTooLargeError extends KitGeneralError {
     /**
-     * Initializes a new instance of the RequestTooLongError class.
+     * Initializes a new instance of the ContentTooLargeError class.
      * @param {string} [message] - The error message. Defaults to the HTTP status code description for 413.
      * @param {unknown} [details] - Additional error details.
      */
@@ -630,7 +647,7 @@ export class RequestTooLongError extends KitGeneralError {
         message =
             message ??
             /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_413).toString();
+            String(getStatusDescription(STATUS_CODES.HTTP_CODE_413));
         /* istanbul ignore next */
         super(
             /* eslint-disable-next-line */
@@ -638,22 +655,35 @@ export class RequestTooLongError extends KitGeneralError {
             message,
             details
         );
-        Object.setPrototypeOf(this, RequestTooLongError.prototype);
+        nameError(
+            this,
+            "ContentTooLargeError",
+            ContentTooLargeError,
+            new.target
+        );
     }
 }
 
 /**
- * Creates a new instance of the KitGeneralError class with a status code of 414, Request-URI Too Long.
+ * @deprecated Renamed to ContentTooLargeError, the RFC 9110 name for 413 Content Too Large.
+ * The same class: `instanceof` and the type guards match both names.
+ */
+export const RequestTooLongError = ContentTooLargeError;
+/** @deprecated Renamed to ContentTooLargeError. */
+export type RequestTooLongError = ContentTooLargeError;
+
+/**
+ * Creates a new instance of the KitGeneralError class with a status code of 414, URI Too Long.
  * @extends KitGeneralError
  *
  * @example
  * ```typescript
- * throw new RequestUriTooLongError("Operation failed", { code: "RequestUriTooLongError" });
+ * throw new UriTooLongError("Operation failed", { code: "UriTooLongError" });
  * ```
  */
-export class RequestUriTooLongError extends KitGeneralError {
+export class UriTooLongError extends KitGeneralError {
     /**
-     * Initializes a new instance of the RequestUriTooLongError class.
+     * Initializes a new instance of the UriTooLongError class.
      * @param {string} [message] - The error message. Defaults to the HTTP status code description for 414.
      * @param {unknown} [details] - Additional error details.
      */
@@ -662,7 +692,7 @@ export class RequestUriTooLongError extends KitGeneralError {
         message =
             message ??
             /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_414).toString();
+            String(getStatusDescription(STATUS_CODES.HTTP_CODE_414));
         /* istanbul ignore next */
         super(
             /* eslint-disable-next-line */
@@ -670,9 +700,17 @@ export class RequestUriTooLongError extends KitGeneralError {
             message,
             details
         );
-        Object.setPrototypeOf(this, RequestUriTooLongError.prototype);
+        nameError(this, "UriTooLongError", UriTooLongError, new.target);
     }
 }
+
+/**
+ * @deprecated Renamed to UriTooLongError, the RFC 9110 name for 414 URI Too Long.
+ * The same class: `instanceof` and the type guards match both names.
+ */
+export const RequestUriTooLongError = UriTooLongError;
+/** @deprecated Renamed to UriTooLongError. */
+export type RequestUriTooLongError = UriTooLongError;
 
 /**
  * Creates a new instance of the KitGeneralError class with a status code of 415, Unsupported Media Type.
@@ -694,7 +732,7 @@ export class UnsupportedMediaTypeError extends KitGeneralError {
         message =
             message ??
             /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_415).toString();
+            String(getStatusDescription(STATUS_CODES.HTTP_CODE_415));
         /* istanbul ignore next */
         super(
             /* eslint-disable-next-line */
@@ -702,22 +740,27 @@ export class UnsupportedMediaTypeError extends KitGeneralError {
             message,
             details
         );
-        Object.setPrototypeOf(this, UnsupportedMediaTypeError.prototype);
+        nameError(
+            this,
+            "UnsupportedMediaTypeError",
+            UnsupportedMediaTypeError,
+            new.target
+        );
     }
 }
 
 /**
- * Creates a new instance of the KitGeneralError class with a status code of 416, Requested Range Not Satisfiable.
+ * Creates a new instance of the KitGeneralError class with a status code of 416, Range Not Satisfiable.
  * @extends KitGeneralError
  *
  * @example
  * ```typescript
- * throw new RequestedRangeNotSatisfiableError("Operation failed", { code: "RequestedRangeNotSatisfiableError" });
+ * throw new RangeNotSatisfiableError("Operation failed", { code: "RangeNotSatisfiableError" });
  * ```
  */
-export class RequestedRangeNotSatisfiableError extends KitGeneralError {
+export class RangeNotSatisfiableError extends KitGeneralError {
     /**
-     * Initializes a new instance of the RequestedRangeNotSatisfiableError class.
+     * Initializes a new instance of the RangeNotSatisfiableError class.
      * @param {string} [message] - The error message. Defaults to the HTTP status code description for 416.
      * @param {unknown} [details] - Additional error details.
      */
@@ -726,7 +769,7 @@ export class RequestedRangeNotSatisfiableError extends KitGeneralError {
         message =
             message ??
             /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_416).toString();
+            String(getStatusDescription(STATUS_CODES.HTTP_CODE_416));
         /* istanbul ignore next */
         super(
             /* eslint-disable-next-line */
@@ -734,12 +777,22 @@ export class RequestedRangeNotSatisfiableError extends KitGeneralError {
             message,
             details
         );
-        Object.setPrototypeOf(
+        nameError(
             this,
-            RequestedRangeNotSatisfiableError.prototype
+            "RangeNotSatisfiableError",
+            RangeNotSatisfiableError,
+            new.target
         );
     }
 }
+
+/**
+ * @deprecated Renamed to RangeNotSatisfiableError, the RFC 9110 name for 416 Range Not Satisfiable.
+ * The same class: `instanceof` and the type guards match both names.
+ */
+export const RequestedRangeNotSatisfiableError = RangeNotSatisfiableError;
+/** @deprecated Renamed to RangeNotSatisfiableError. */
+export type RequestedRangeNotSatisfiableError = RangeNotSatisfiableError;
 
 /**
  * Creates a new instance of the KitGeneralError class with a status code of 417, Expectation Failed.
@@ -761,7 +814,7 @@ export class ExpectationFailedError extends KitGeneralError {
         message =
             message ??
             /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_417).toString();
+            String(getStatusDescription(STATUS_CODES.HTTP_CODE_417));
         /* istanbul ignore next */
         super(
             /* eslint-disable-next-line */
@@ -769,7 +822,12 @@ export class ExpectationFailedError extends KitGeneralError {
             message,
             details
         );
-        Object.setPrototypeOf(this, ExpectationFailedError.prototype);
+        nameError(
+            this,
+            "ExpectationFailedError",
+            ExpectationFailedError,
+            new.target
+        );
     }
 }
 
@@ -793,7 +851,7 @@ export class ImATeapotError extends KitGeneralError {
         message =
             message ??
             /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_418).toString();
+            String(getStatusDescription(STATUS_CODES.HTTP_CODE_418));
         /* istanbul ignore next */
         super(
             /* eslint-disable-next-line */
@@ -801,7 +859,7 @@ export class ImATeapotError extends KitGeneralError {
             message,
             details
         );
-        Object.setPrototypeOf(this, ImATeapotError.prototype);
+        nameError(this, "ImATeapotError", ImATeapotError, new.target);
     }
 }
 
@@ -825,7 +883,7 @@ export class InsufficientSpaceOnResourceError extends KitGeneralError {
         message =
             message ??
             /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_419).toString();
+            String(getStatusDescription(STATUS_CODES.HTTP_CODE_419));
         /* istanbul ignore next */
         super(
             /* eslint-disable-next-line */
@@ -833,7 +891,12 @@ export class InsufficientSpaceOnResourceError extends KitGeneralError {
             message,
             details
         );
-        Object.setPrototypeOf(this, InsufficientSpaceOnResourceError.prototype);
+        nameError(
+            this,
+            "InsufficientSpaceOnResourceError",
+            InsufficientSpaceOnResourceError,
+            new.target
+        );
     }
 }
 
@@ -857,7 +920,7 @@ export class MethodFailureError extends KitGeneralError {
         message =
             message ??
             /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_420).toString();
+            String(getStatusDescription(STATUS_CODES.HTTP_CODE_420));
         /* istanbul ignore next */
         super(
             /* eslint-disable-next-line */
@@ -865,7 +928,7 @@ export class MethodFailureError extends KitGeneralError {
             message,
             details
         );
-        Object.setPrototypeOf(this, MethodFailureError.prototype);
+        nameError(this, "MethodFailureError", MethodFailureError, new.target);
     }
 }
 
@@ -889,7 +952,7 @@ export class MisdirectedRequestError extends KitGeneralError {
         message =
             message ??
             /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_421).toString();
+            String(getStatusDescription(STATUS_CODES.HTTP_CODE_421));
         /* istanbul ignore next */
         super(
             /* eslint-disable-next-line */
@@ -897,22 +960,27 @@ export class MisdirectedRequestError extends KitGeneralError {
             message,
             details
         );
-        Object.setPrototypeOf(this, MisdirectedRequestError.prototype);
+        nameError(
+            this,
+            "MisdirectedRequestError",
+            MisdirectedRequestError,
+            new.target
+        );
     }
 }
 
 /**
- * Creates a new instance of the KitGeneralError class with a status code of 422, Unprocessable Entity.
+ * Creates a new instance of the KitGeneralError class with a status code of 422, Unprocessable Content.
  * @extends KitGeneralError
  *
  * @example
  * ```typescript
- * throw new UnprocessableEntityError("Operation failed", { code: "UnprocessableEntityError" });
+ * throw new UnprocessableContentError("Operation failed", { code: "UnprocessableContentError" });
  * ```
  */
-export class UnprocessableEntityError extends KitGeneralError {
+export class UnprocessableContentError extends KitGeneralError {
     /**
-     * Initializes a new instance of the UnprocessableEntityError class.
+     * Initializes a new instance of the UnprocessableContentError class.
      * @param {string} [message] - The error message. Defaults to the HTTP status code description for 422.
      * @param {unknown} [details] - Additional error details.
      */
@@ -921,7 +989,7 @@ export class UnprocessableEntityError extends KitGeneralError {
         message =
             message ??
             /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_422).toString();
+            String(getStatusDescription(STATUS_CODES.HTTP_CODE_422));
         /* istanbul ignore next */
         super(
             /* eslint-disable-next-line */
@@ -929,9 +997,22 @@ export class UnprocessableEntityError extends KitGeneralError {
             message,
             details
         );
-        Object.setPrototypeOf(this, UnprocessableEntityError.prototype);
+        nameError(
+            this,
+            "UnprocessableContentError",
+            UnprocessableContentError,
+            new.target
+        );
     }
 }
+
+/**
+ * @deprecated Renamed to UnprocessableContentError, the RFC 9110 name for 422 Unprocessable Content.
+ * The same class: `instanceof` and the type guards match both names.
+ */
+export const UnprocessableEntityError = UnprocessableContentError;
+/** @deprecated Renamed to UnprocessableContentError. */
+export type UnprocessableEntityError = UnprocessableContentError;
 
 /**
  * Creates a new instance of the KitGeneralError class with a status code of 423, Locked.
@@ -953,7 +1034,7 @@ export class LockedError extends KitGeneralError {
         message =
             message ??
             /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_423).toString();
+            String(getStatusDescription(STATUS_CODES.HTTP_CODE_423));
         /* istanbul ignore next */
         super(
             /* eslint-disable-next-line */
@@ -961,7 +1042,7 @@ export class LockedError extends KitGeneralError {
             message,
             details
         );
-        Object.setPrototypeOf(this, LockedError.prototype);
+        nameError(this, "LockedError", LockedError, new.target);
     }
 }
 
@@ -985,7 +1066,7 @@ export class FailedDependencyError extends KitGeneralError {
         message =
             message ??
             /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_424).toString();
+            String(getStatusDescription(STATUS_CODES.HTTP_CODE_424));
         /* istanbul ignore next */
         super(
             /* eslint-disable-next-line */
@@ -993,7 +1074,12 @@ export class FailedDependencyError extends KitGeneralError {
             message,
             details
         );
-        Object.setPrototypeOf(this, FailedDependencyError.prototype);
+        nameError(
+            this,
+            "FailedDependencyError",
+            FailedDependencyError,
+            new.target
+        );
     }
 }
 
@@ -1017,7 +1103,7 @@ export class TooEarlyError extends KitGeneralError {
         message =
             message ??
             /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_425).toString();
+            String(getStatusDescription(STATUS_CODES.HTTP_CODE_425));
         /* istanbul ignore next */
         super(
             /* eslint-disable-next-line */
@@ -1025,7 +1111,7 @@ export class TooEarlyError extends KitGeneralError {
             message,
             details
         );
-        Object.setPrototypeOf(this, TooEarlyError.prototype);
+        nameError(this, "TooEarlyError", TooEarlyError, new.target);
     }
 }
 
@@ -1049,7 +1135,7 @@ export class UpgradeRequiredError extends KitGeneralError {
         message =
             message ??
             /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_426).toString();
+            String(getStatusDescription(STATUS_CODES.HTTP_CODE_426));
         /* istanbul ignore next */
         super(
             /* eslint-disable-next-line */
@@ -1057,7 +1143,12 @@ export class UpgradeRequiredError extends KitGeneralError {
             message,
             details
         );
-        Object.setPrototypeOf(this, UpgradeRequiredError.prototype);
+        nameError(
+            this,
+            "UpgradeRequiredError",
+            UpgradeRequiredError,
+            new.target
+        );
     }
 }
 
@@ -1081,7 +1172,7 @@ export class PreconditionRequiredError extends KitGeneralError {
         message =
             message ??
             /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_428).toString();
+            String(getStatusDescription(STATUS_CODES.HTTP_CODE_428));
         /* istanbul ignore next */
         super(
             /* eslint-disable-next-line */
@@ -1089,7 +1180,12 @@ export class PreconditionRequiredError extends KitGeneralError {
             message,
             details
         );
-        Object.setPrototypeOf(this, PreconditionRequiredError.prototype);
+        nameError(
+            this,
+            "PreconditionRequiredError",
+            PreconditionRequiredError,
+            new.target
+        );
     }
 }
 
@@ -1113,7 +1209,7 @@ export class TooManyRequestsError extends KitGeneralError {
         message =
             message ??
             /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_429).toString();
+            String(getStatusDescription(STATUS_CODES.HTTP_CODE_429));
         /* istanbul ignore next */
         super(
             /* eslint-disable-next-line */
@@ -1121,7 +1217,12 @@ export class TooManyRequestsError extends KitGeneralError {
             message,
             details
         );
-        Object.setPrototypeOf(this, TooManyRequestsError.prototype);
+        nameError(
+            this,
+            "TooManyRequestsError",
+            TooManyRequestsError,
+            new.target
+        );
     }
 }
 
@@ -1145,7 +1246,7 @@ export class RequestHeaderFieldsTooLargeError extends KitGeneralError {
         message =
             message ??
             /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_431).toString();
+            String(getStatusDescription(STATUS_CODES.HTTP_CODE_431));
         /* istanbul ignore next */
         super(
             /* eslint-disable-next-line */
@@ -1153,7 +1254,12 @@ export class RequestHeaderFieldsTooLargeError extends KitGeneralError {
             message,
             details
         );
-        Object.setPrototypeOf(this, RequestHeaderFieldsTooLargeError.prototype);
+        nameError(
+            this,
+            "RequestHeaderFieldsTooLargeError",
+            RequestHeaderFieldsTooLargeError,
+            new.target
+        );
     }
 }
 
@@ -1177,7 +1283,7 @@ export class UnavailableForLegalReasonsError extends KitGeneralError {
         message =
             message ??
             /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_451).toString();
+            String(getStatusDescription(STATUS_CODES.HTTP_CODE_451));
         /* istanbul ignore next */
         super(
             /* eslint-disable-next-line */
@@ -1185,7 +1291,12 @@ export class UnavailableForLegalReasonsError extends KitGeneralError {
             message,
             details
         );
-        Object.setPrototypeOf(this, UnavailableForLegalReasonsError.prototype);
+        nameError(
+            this,
+            "UnavailableForLegalReasonsError",
+            UnavailableForLegalReasonsError,
+            new.target
+        );
     }
 }
 
@@ -1209,7 +1320,7 @@ export class InternalServerError extends KitGeneralError {
         message =
             message ??
             /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_500).toString();
+            String(getStatusDescription(STATUS_CODES.HTTP_CODE_500));
         /* istanbul ignore next */
         super(
             /* eslint-disable-next-line */
@@ -1217,7 +1328,7 @@ export class InternalServerError extends KitGeneralError {
             message,
             details
         );
-        Object.setPrototypeOf(this, InternalServerError.prototype);
+        nameError(this, "InternalServerError", InternalServerError, new.target);
     }
 }
 
@@ -1241,7 +1352,7 @@ export class NotImplementedError extends KitGeneralError {
         message =
             message ??
             /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_501).toString();
+            String(getStatusDescription(STATUS_CODES.HTTP_CODE_501));
         /* istanbul ignore next */
         super(
             /* eslint-disable-next-line */
@@ -1249,7 +1360,7 @@ export class NotImplementedError extends KitGeneralError {
             message,
             details
         );
-        Object.setPrototypeOf(this, NotImplementedError.prototype);
+        nameError(this, "NotImplementedError", NotImplementedError, new.target);
     }
 }
 
@@ -1273,7 +1384,7 @@ export class BadGatewayError extends KitGeneralError {
         message =
             message ??
             /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_502).toString();
+            String(getStatusDescription(STATUS_CODES.HTTP_CODE_502));
         /* istanbul ignore next */
         super(
             /* eslint-disable-next-line */
@@ -1281,7 +1392,7 @@ export class BadGatewayError extends KitGeneralError {
             message,
             details
         );
-        Object.setPrototypeOf(this, BadGatewayError.prototype);
+        nameError(this, "BadGatewayError", BadGatewayError, new.target);
     }
 }
 
@@ -1305,7 +1416,7 @@ export class ServiceUnavailableError extends KitGeneralError {
         message =
             message ??
             /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_503).toString();
+            String(getStatusDescription(STATUS_CODES.HTTP_CODE_503));
         /* istanbul ignore next */
         super(
             /* eslint-disable-next-line */
@@ -1313,7 +1424,12 @@ export class ServiceUnavailableError extends KitGeneralError {
             message,
             details
         );
-        Object.setPrototypeOf(this, ServiceUnavailableError.prototype);
+        nameError(
+            this,
+            "ServiceUnavailableError",
+            ServiceUnavailableError,
+            new.target
+        );
     }
 }
 
@@ -1337,7 +1453,7 @@ export class GatewayTimeoutError extends KitGeneralError {
         message =
             message ??
             /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_504).toString();
+            String(getStatusDescription(STATUS_CODES.HTTP_CODE_504));
         /* istanbul ignore next */
         super(
             /* eslint-disable-next-line */
@@ -1345,7 +1461,7 @@ export class GatewayTimeoutError extends KitGeneralError {
             message,
             details
         );
-        Object.setPrototypeOf(this, GatewayTimeoutError.prototype);
+        nameError(this, "GatewayTimeoutError", GatewayTimeoutError, new.target);
     }
 }
 
@@ -1369,7 +1485,7 @@ export class HttpVersionNotSupportedError extends KitGeneralError {
         message =
             message ??
             /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_505).toString();
+            String(getStatusDescription(STATUS_CODES.HTTP_CODE_505));
         /* istanbul ignore next */
         super(
             /* eslint-disable-next-line */
@@ -1377,7 +1493,12 @@ export class HttpVersionNotSupportedError extends KitGeneralError {
             message,
             details
         );
-        Object.setPrototypeOf(this, HttpVersionNotSupportedError.prototype);
+        nameError(
+            this,
+            "HttpVersionNotSupportedError",
+            HttpVersionNotSupportedError,
+            new.target
+        );
     }
 }
 
@@ -1401,7 +1522,7 @@ export class VariantAlsoNegotiatesError extends KitGeneralError {
         message =
             message ??
             /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_506).toString();
+            String(getStatusDescription(STATUS_CODES.HTTP_CODE_506));
         /* istanbul ignore next */
         super(
             /* eslint-disable-next-line */
@@ -1409,7 +1530,12 @@ export class VariantAlsoNegotiatesError extends KitGeneralError {
             message,
             details
         );
-        Object.setPrototypeOf(this, VariantAlsoNegotiatesError.prototype);
+        nameError(
+            this,
+            "VariantAlsoNegotiatesError",
+            VariantAlsoNegotiatesError,
+            new.target
+        );
     }
 }
 
@@ -1433,7 +1559,7 @@ export class InsufficientStorageError extends KitGeneralError {
         message =
             message ??
             /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_507).toString();
+            String(getStatusDescription(STATUS_CODES.HTTP_CODE_507));
         /* istanbul ignore next */
         super(
             /* eslint-disable-next-line */
@@ -1441,7 +1567,12 @@ export class InsufficientStorageError extends KitGeneralError {
             message,
             details
         );
-        Object.setPrototypeOf(this, InsufficientStorageError.prototype);
+        nameError(
+            this,
+            "InsufficientStorageError",
+            InsufficientStorageError,
+            new.target
+        );
     }
 }
 
@@ -1465,7 +1596,7 @@ export class LoopDetectedError extends KitGeneralError {
         message =
             message ??
             /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_508).toString();
+            String(getStatusDescription(STATUS_CODES.HTTP_CODE_508));
         /* istanbul ignore next */
         super(
             /* eslint-disable-next-line */
@@ -1473,7 +1604,7 @@ export class LoopDetectedError extends KitGeneralError {
             message,
             details
         );
-        Object.setPrototypeOf(this, LoopDetectedError.prototype);
+        nameError(this, "LoopDetectedError", LoopDetectedError, new.target);
     }
 }
 
@@ -1497,7 +1628,7 @@ export class NotExtendedError extends KitGeneralError {
         message =
             message ??
             /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_510).toString();
+            String(getStatusDescription(STATUS_CODES.HTTP_CODE_510));
         /* istanbul ignore next */
         super(
             /* eslint-disable-next-line */
@@ -1505,7 +1636,7 @@ export class NotExtendedError extends KitGeneralError {
             message,
             details
         );
-        Object.setPrototypeOf(this, NotExtendedError.prototype);
+        nameError(this, "NotExtendedError", NotExtendedError, new.target);
     }
 }
 
@@ -1529,7 +1660,7 @@ export class NetworkAuthenticationRequiredError extends KitGeneralError {
         message =
             message ??
             /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_511).toString();
+            String(getStatusDescription(STATUS_CODES.HTTP_CODE_511));
         /* istanbul ignore next */
         super(
             /* eslint-disable-next-line */
@@ -1537,9 +1668,11 @@ export class NetworkAuthenticationRequiredError extends KitGeneralError {
             message,
             details
         );
-        Object.setPrototypeOf(
+        nameError(
             this,
-            NetworkAuthenticationRequiredError.prototype
+            "NetworkAuthenticationRequiredError",
+            NetworkAuthenticationRequiredError,
+            new.target
         );
     }
 }

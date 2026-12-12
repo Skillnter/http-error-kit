@@ -35,7 +35,7 @@
 ## Features
 
 -   **Class-Based & Type-Safe**: True `class` hierarchy (`NotFoundError`, `BadRequestError`, etc.) with accurate `instanceof` narrowing.
--   **Customizable Formatters**: Format error responses globally or per-instance (JSON, RFC 7807 Problem Details, custom fields).
+-   **Customizable Formatters**: Format error responses globally or per-instance (JSON, RFC 9457 Problem Details, custom fields).
 -   **Lightweight**: Only 1 lightweight runtime dependency ([`http-response-status-code`](https://github.com/Skillnter/http-response-status-code)).
 -   **Tree-Shakeable**: Import only what you use with zero extra bloat in your bundle.
 -   **TypeScript First**: Full typing for status codes, messages, formatters, and metadata out of the box.
@@ -56,11 +56,12 @@
     -   [Types of Formatter](#types-of-formatter)
         -   [1. Global Formatter](#1-global-formatter)
         -   [2. Instance-Level Formatter Override](#2-instance-level-formatter-override)
-        -   [3. Built-In RFC 7807 / RFC 9457 Problem Details](#3-built-in-rfc-7807--rfc-9457-problem-details)
+        -   [3. Built-In RFC 9457 Problem Details](#3-built-in-rfc-9457-problem-details)
 -   [Modern Web & Runtime Capabilities](#modern-web--runtime-capabilities)
     -   [1. Type Guards (isKitError, isKitHttpError, isKitGeneralError)](#1-type-guards-iskiterror-iskithttperror-iskitgeneralerror)
     -   [2. Web Standard toResponse() (Next.js, Hono, Cloudflare Workers)](#2-web-standard-toresponse-nextjs-hono-cloudflare-workers)
     -   [3. HTTP Headers Management](#3-http-headers-management)
+-   [Migrating from 1.x](#migrating-from-1x)
 -   [Error Kit Overview](#error-kit-overview)
     -   [Common Error Classes](#common-error-classes)
         -   [1. Bad Request Error](#1-bad-request-error)
@@ -76,16 +77,16 @@
         -   [11. Gone Error](#11-gone-error)
         -   [12. Length Required Error](#12-length-required-error)
         -   [13. Precondition Failed Error](#13-precondition-failed-error)
-        -   [14. Request Entity Too Large Error](#14-request-entity-too-large-error)
-        -   [15. Request-URI Too Long Error](#15-request-uri-too-long-error)
+        -   [14. Content Too Large Error](#14-content-too-large-error)
+        -   [15. URI Too Long Error](#15-uri-too-long-error)
         -   [16. Unsupported Media Type Error](#16-unsupported-media-type-error)
-        -   [17. Requested Range Not Satisfiable Error](#17-requested-range-not-satisfiable-error)
+        -   [17. Range Not Satisfiable Error](#17-range-not-satisfiable-error)
         -   [18. Expectation Failed Error](#18-expectation-failed-error)
         -   [19. I'm a teapot Error](#19-im-a-teapot-error)
         -   [20. Insufficient Space on Resource Error](#20-insufficient-space-on-resource-error)
         -   [21. Method Failure Error](#21-method-failure-error)
         -   [22. Misdirected Request Error](#22-misdirected-request-error)
-        -   [23. Unprocessable Entity Error](#23-unprocessable-entity-error)
+        -   [23. Unprocessable Content Error](#23-unprocessable-content-error)
         -   [24. Locked Error](#24-locked-error)
         -   [25. Failed Dependency Error](#25-failed-dependency-error)
         -   [26. Too Early Error](#27-too-early-error)
@@ -122,10 +123,12 @@ npm install http-error-kit
 
 Easily handle errors across popular backend frameworks and modern web runtimes:
 
+`serializeKitError()` turns anything thrown into the response to send: the status code, headers, content type and JSON body. With `handleUnknownErrors: true`, errors from the framework itself (bad JSON, a body that is too large) keep their 4xx status, and any other error becomes a 500 that reveals nothing about it. With that option it never throws, and it only returns headers that are safe to send (a valid name, no line breaks in the value). The `@wthek/*` adapters do this for you, one per framework.
+
 ### Express
 
 ```typescript
-import { KitHttpError, NotFoundError } from "http-error-kit";
+import { NotFoundError, serializeKitError } from "http-error-kit";
 
 // Route throwing an error
 app.get("/users/:id", (req, res) => {
@@ -134,10 +137,8 @@ app.get("/users/:id", (req, res) => {
 
 // Global error handler middleware
 app.use((err, req, res, next) => {
-    if (err instanceof KitHttpError) {
-        return res.status(err.statusCode || 500).json(err);
-    }
-    res.status(500).json({ message: "Internal Server Error" });
+    const out = serializeKitError(err, { handleUnknownErrors: true });
+    res.status(out.status).set(out.headers).type(out.contentType).send(JSON.stringify(out.body));
 });
 ```
 
@@ -149,7 +150,8 @@ import { NotFoundError } from "http-error-kit";
 export async function GET() {
     const user = await findUser();
     if (!user) {
-        throw new NotFoundError("User not found");
+        // A route handler must return its error response: Next.js answers a thrown error with a 500.
+        return new NotFoundError("User not found").toResponse();
     }
     return Response.json(user);
 }
@@ -159,7 +161,7 @@ export async function GET() {
 
 ```typescript
 import { Hono } from "hono";
-import { KitHttpError, BadRequestError } from "http-error-kit";
+import { BadRequestError, serializeKitError } from "http-error-kit";
 
 const app = new Hono();
 
@@ -167,11 +169,12 @@ app.get("/api", (c) => {
     throw new BadRequestError("Invalid input parameter");
 });
 
-app.onError((err, c) => {
-    if (err instanceof KitHttpError) {
-        return c.json(err, (err.statusCode || 500) as any);
-    }
-    return c.json({ message: "Internal Server Error" }, 500);
+app.onError((err) => {
+    const out = serializeKitError(err, { handleUnknownErrors: true });
+    return new Response(JSON.stringify(out.body), {
+        status: out.status,
+        headers: { ...out.headers, "Content-Type": out.contentType },
+    });
 });
 ```
 
@@ -183,7 +186,7 @@ When building with AI coding assistants (Claude Code, Cursor, GitHub Copilot, An
 ### HTTP Error Handling Rule
 - Always throw semantic error classes from `http-error-kit` (e.g., `NotFoundError`, `BadRequestError`, `UnauthorizedError`) instead of generic `new Error()`.
 - Pass machine-readable metadata in the second argument: `new BadRequestError("Validation failed", { field, reason })`.
-- Use `isKitError(err)` in global error handlers to safely branch and extract `err.statusCode` and `err.toJSON()`.
+- In global error handlers, call `serializeKitError(err, { handleUnknownErrors: true })` and send its `status`, `headers`, `contentType` and `body`. Don't use `instanceof` or `err.statusCode || 500` for this.
 - For Fetch API, Next.js App Router, or Hono route handlers, convert directly to Web Standard responses with `err.toResponse()`.
 - Use `.setHeader(name, value)` or `.setHeaders(map)` to attach standard headers such as `WWW-Authenticate` or `Retry-After`.
 ```
@@ -210,7 +213,7 @@ console.log(new BadRequestError("Invalid request", { field: "email" }));
  */
 ```
 
-After setting a global formatter, the same error class will follow the new structure defined by the formatter.
+After setting a global formatter, the same error class will follow the new structure defined by the formatter. Each error takes its structure when it is created: errors created before the formatter was set keep the simple structure. Whatever the formatter returns, the error keeps its `statusCode` and `message`, so error handlers and logs can rely on them.
 
 ```javascript
 const { BadRequestError, KitHttpErrorConfig } = require("http-error-kit");
@@ -386,16 +389,16 @@ console.log(
 
 This will override the global formatter **only for this instance**
 
-### 3. Built-In RFC 7807 / RFC 9457 Problem Details
+### 3. Built-In RFC 9457 Problem Details
 
-`http-error-kit` provides out-of-the-box support for the official [RFC 7807](https://datatracker.ietf.org/doc/html/rfc7807) and [RFC 9457](https://datatracker.ietf.org/doc/html/rfc9457) ("Problem Details for HTTP APIs") standard.
+`http-error-kit` formats errors as [RFC 9457](https://datatracker.ietf.org/doc/html/rfc9457) Problem Details ("Problem Details for HTTP APIs", which obsoletes [RFC 7807](https://datatracker.ietf.org/doc/html/rfc7807)).
 
 #### One-Line Global Activation
 
 ```typescript
 import { KitHttpErrorConfig } from "http-error-kit";
 
-// Activates RFC 7807 / RFC 9457 Problem Details globally for all errors
+// Activates RFC 9457 Problem Details globally for all errors
 KitHttpErrorConfig.useProblemDetails();
 ```
 
@@ -411,20 +414,36 @@ KitHttpErrorConfig.configureFormatter(problemDetailsFormatter);
 
 #### Output Structure
 
+```typescript
+new NotFoundError("User 42 not found", { userId: "42" }, "/api/v1/users/42");
+```
+
 ```json
 {
     "type": "https://www.rfc-editor.org/rfc/rfc9110.html#section-15.5.5",
-    "title": "User Not Found",
+    "title": "Not Found",
     "status": 404,
-    "detail": "User with ID 42 does not exist",
+    "detail": "User 42 not found",
+    "userId": "42",
     "instance": "/api/v1/users/42"
 }
 ```
 
 - `type` links to the specification that defines the status code, as listed in the [IANA HTTP Status Code Registry](https://www.iana.org/assignments/http-status-codes/http-status-codes.xhtml) (e.g. RFC 9110, Section 15.5.5 for `404`). Codes that are not registered, such as `419`, link to the registry itself.
-- When `details` is a `string`, it is mapped to `detail`.
-- When `details` is an `object` or `array`, it is mapped to `invalidParams`.
+- `title` is the status phrase. RFC 9457 expects the title to be the same for every occurrence of a problem.
+- `detail` explains this occurrence: the message. A string `details` follows it (`new BadRequestError("Invalid input", "email must be valid")` gives `"Invalid input: email must be valid"`). With no message of your own (`new NotFoundError()`), there is no `detail`.
+- An object `details` becomes extension members, like `userId` above. Keys that would replace `type`, `title`, `status`, `detail` or `instance` are left out.
+- Validation issues become `invalidParams`: a `details.issues` array (as the zod, valibot and typebox transformers send it) or an array `details`.
 - When an extra string argument is passed, it is mapped to `instance`.
+
+#### The 1.x Shape
+
+Version 1.x used the message as `title` and put an object `details` in `invalidParams`. Clients that depend on that shape can keep it:
+
+```typescript
+KitHttpErrorConfig.useProblemDetails({ legacyProblemDetails: true });
+// or: KitHttpErrorConfig.configureFormatter(legacyProblemDetailsFormatter);
+```
 
 ## Modern Web & Runtime Capabilities
 
@@ -449,6 +468,8 @@ try {
 - **`isKitError(err)`**: Returns `true` for any `KitHttpError`, `KitGeneralError`, or named error class (`NotFoundError`, `BadRequestError`, etc.).
 - **`isKitHttpError(err)`**: Returns `true` specifically for errors with configurable formatter support (`KitHttpError`).
 - **`isKitGeneralError(err)`**: Returns `true` for lightweight, non-formatter errors (`KitGeneralError`).
+
+**ES modules and CommonJS:** http-error-kit ships both builds. When one part of an app loads it with `import` and another with `require` (a CommonJS dependency, for example), each build has its own classes, so `instanceof` fails between them. The type guards recognise errors from either build, and the `KitHttpErrorConfig` formatter applies to both.
 
 ### 2. Web Standard `toResponse()` (Next.js, Hono, Cloudflare Workers)
 
@@ -498,6 +519,25 @@ throw new TooManyRequestsError("Rate limit exceeded")
 ```
 
 Headers set on the error are automatically forwarded when calling `toResponse()` and are integrated by `@wthek/*` middlewares.
+
+## Migrating from 1.x
+
+- **Problem Details:** `title` is now the status phrase, and the message is the `detail` (RFC 9457). An object `details` becomes extension members, and validation issues become `invalidParams`. To keep the 1.x shape, use `KitHttpErrorConfig.useProblemDetails({ legacyProblemDetails: true })`. See [Built-In RFC 9457 Problem Details](#3-built-in-rfc-9457-problem-details).
+- **Messages and names:** errors imported from `http-error-kit` now carry their message (1.x left it `""`). Every error's `name` is its class name, so logs show `NotFoundError: User not found` instead of `Error`. With a formatter, the error still has its `statusCode` and `message`.
+- **Errors keep their structure:** an error created before you configure a formatter keeps the simple structure. In 1.x, it changed when the next error of its class was created.
+- **Renamed classes** (RFC 9110 names). The old names still work, as deprecated aliases of the same classes:
+
+    | Status | 2.0 name | 1.x name |
+    | --- | --- | --- |
+    | 413 | `ContentTooLargeError` | `RequestTooLongError` |
+    | 414 | `UriTooLongError` | `RequestUriTooLongError` |
+    | 416 | `RangeNotSatisfiableError` | `RequestedRangeNotSatisfiableError` |
+    | 422 | `UnprocessableContentError` | `UnprocessableEntityError` |
+
+- **Default messages** follow the RFC 9110 phrases from http-response-status-code 2.0: "Content Too Large", "URI Too Long", "Range Not Satisfiable" and "Unprocessable Content".
+- **Extra arguments without a formatter:** only objects are merged into the error. 1.x also merged strings, character by character (`"0": "t"`, `"1": "r"`, ...).
+- **Types:** errors imported from `http-error-kit` have `statusCode`, `toJSON()`, `setHeader()`, `toResponse()` and `setFormatter()` without a cast, and `KitHttpError.statusCode` is a `number`.
+- **New:** `serializeKitError()` for error handlers, and both module builds now recognise each other's errors and share one configuration (see [Type Guards](#1-type-guards-iskiterror-iskithttperror-iskitgeneralerror)).
 
 ## Error Kit Overview
 
@@ -836,26 +876,28 @@ console.log(
  */
 ```
 
-#### 14. Request Entity Too Large Error
+#### 14. Content Too Large Error
 
-Creates a new instance of the KitGeneralError class with a status code of 413, Request Entity Too Large.
+> Renamed in 2.0 from `RequestTooLongError`, which still works as a deprecated alias of the same class.
+
+Creates a new instance of the KitGeneralError class with a status code of 413, Content Too Large.
 
 ###### Parameters
 
--   `message` (`string`): The error message. Defaults to the HTTP status code description for 413. (e.g., `"Request Entity Too Large"`).
+-   `message` (`string`): The error message. Defaults to the HTTP status code description for 413. (e.g., `"Content Too Large"`).
 -   `details` (`any`): Additional details about the error, if any.
 
 ##### Example
 
 ```javascript
-const { RequestTooLongError } = require("http-error-kit");
+const { ContentTooLargeError } = require("http-error-kit");
 
 console.log(
-    new RequestTooLongError("Request Entity Too Large", { field: "email" })
+    new ContentTooLargeError("Content Too Large", { field: "email" })
 );
-/*  RequestTooLongError {
+/*  ContentTooLargeError {
  *      statusCode: 413,
- *      message: "Request Entity Too Large",
+ *      message: "Content Too Large",
  *      details: {
  *          field: "email"
  *      }
@@ -863,26 +905,28 @@ console.log(
  */
 ```
 
-#### 15. Request-URI Too Long Error
+#### 15. URI Too Long Error
 
-Creates a new instance of the KitGeneralError class with a status code of 414, Request-URI Too Long.
+> Renamed in 2.0 from `RequestUriTooLongError`, which still works as a deprecated alias of the same class.
+
+Creates a new instance of the KitGeneralError class with a status code of 414, URI Too Long.
 
 ###### Parameters
 
--   `message` (`string`): The error message. Defaults to the HTTP status code description for 414. (e.g., `"Request-URI Too Long"`).
+-   `message` (`string`): The error message. Defaults to the HTTP status code description for 414. (e.g., `"URI Too Long"`).
 -   `details` (`any`): Additional details about the error, if any.
 
 ##### Example
 
 ```javascript
-const { RequestUriTooLongError } = require("http-error-kit");
+const { UriTooLongError } = require("http-error-kit");
 
 console.log(
-    new RequestUriTooLongError("Request-URI Too Long", { field: "email" })
+    new UriTooLongError("URI Too Long", { field: "email" })
 );
-/*  RequestUriTooLongError {
+/*  UriTooLongError {
  *      statusCode: 414,
- *      message: "Request-URI Too Long",
+ *      message: "URI Too Long",
  *      details: {
  *          field: "email"
  *      }
@@ -917,28 +961,30 @@ console.log(
  */
 ```
 
-#### 17. Requested Range Not Satisfiable Error
+#### 17. Range Not Satisfiable Error
 
-Creates a new instance of the KitGeneralError class with a status code of 416, Requested Range Not Satisfiable.
+> Renamed in 2.0 from `RequestedRangeNotSatisfiableError`, which still works as a deprecated alias of the same class.
+
+Creates a new instance of the KitGeneralError class with a status code of 416, Range Not Satisfiable.
 
 ###### Parameters
 
--   `message` (`string`): The error message. Defaults to the HTTP status code description for 416. (e.g., `"Requested Range Not Satisfiable"`).
+-   `message` (`string`): The error message. Defaults to the HTTP status code description for 416. (e.g., `"Range Not Satisfiable"`).
 -   `details` (`any`): Additional details about the error, if any.
 
 ##### Example
 
 ```javascript
-const { RequestedRangeNotSatisfiableError } = require("http-error-kit");
+const { RangeNotSatisfiableError } = require("http-error-kit");
 
 console.log(
-    new RequestedRangeNotSatisfiableError("Requested Range Not Satisfiable", {
+    new RangeNotSatisfiableError("Range Not Satisfiable", {
         field: "email",
     })
 );
-/*  RequestedRangeNotSatisfiableError {
+/*  RangeNotSatisfiableError {
  *      statusCode: 416,
- *      message: "Requested Range Not Satisfiable",
+ *      message: "Range Not Satisfiable",
  *      details: {
  *          field: "email"
  *      }
@@ -1079,26 +1125,28 @@ console.log(
  */
 ```
 
-#### 23. Unprocessable Entity Error
+#### 23. Unprocessable Content Error
 
-Creates a new instance of the KitGeneralError class with a status code of 422, Unprocessable Entity.
+> Renamed in 2.0 from `UnprocessableEntityError`, which still works as a deprecated alias of the same class.
+
+Creates a new instance of the KitGeneralError class with a status code of 422, Unprocessable Content.
 
 ###### Parameters
 
--   `message` (`string`): The error message. Defaults to the HTTP status code description for 422. (e.g., `"Unprocessable Entity"`).
+-   `message` (`string`): The error message. Defaults to the HTTP status code description for 422. (e.g., `"Unprocessable Content"`).
 -   `details` (`any`): Additional details about the error, if any.
 
 ##### Example
 
 ```javascript
-const { UnprocessableEntityError } = require("http-error-kit");
+const { UnprocessableContentError } = require("http-error-kit");
 
 console.log(
-    new UnprocessableEntityError("Unprocessable Entity", { field: "email" })
+    new UnprocessableContentError("Unprocessable Content", { field: "email" })
 );
-/*  UnprocessableEntityError {
+/*  UnprocessableContentError {
  *      statusCode: 422,
- *      message: "Unprocessable Entity",
+ *      message: "Unprocessable Content",
  *      details: {
  *          field: "email"
  *      }

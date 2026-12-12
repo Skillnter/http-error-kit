@@ -3,6 +3,7 @@ import {
     KitHttpErrorConfig,
     problemDetailsFormatter,
     rfcProblemDetailsFormatter,
+    legacyProblemDetailsFormatter,
     isKitHttpError,
     isKitGeneralError,
     isKitError,
@@ -1311,36 +1312,103 @@ describe("*** Testing KitHttpError with global formatter ***", function () {
 });
 
 describe("*** Testing rfcProblemDetailsFormatter and useRfcProblemDetails ***", function () {
+    // RFC 9457: `title` is the same for every occurrence (the status phrase), and
+    // `detail` explains this occurrence.
     afterEach(function () {
         KitHttpErrorConfig.resetFormatter();
     });
 
-    it("Should format basic error without details or instance", function () {
+    it("Should use the status phrase as title and the message as detail", function () {
         const result = rfcProblemDetailsFormatter(
             404,
             "Resource Not Found",
             undefined
         ) as any;
-        expect(result.type).toBe("https://www.rfc-editor.org/rfc/rfc9110.html#section-15.5.5");
-        expect(result.title).toBe("Resource Not Found");
-        expect(result.status).toBe(404);
-        expect(result.detail).toBeUndefined();
-        expect(result.invalidParams).toBeUndefined();
-        expect(result.instance).toBeUndefined();
+        expect(result).toEqual({
+            type: "https://www.rfc-editor.org/rfc/rfc9110.html#section-15.5.5",
+            title: "Not Found",
+            status: 404,
+            detail: "Resource Not Found",
+        });
     });
 
-    it("Should format string details as detail property", function () {
+    it("Should leave detail out when the message is only the status phrase", function () {
+        expect(rfcProblemDetailsFormatter(404, "Not Found", undefined)).toEqual(
+            {
+                type: "https://www.rfc-editor.org/rfc/rfc9110.html#section-15.5.5",
+                title: "Not Found",
+                status: 404,
+            }
+        );
+        expect(
+            (rfcProblemDetailsFormatter(404, "", undefined) as any).detail
+        ).toBeUndefined();
+        expect(
+            (
+                rfcProblemDetailsFormatter(
+                    404,
+                    undefined as unknown as string,
+                    undefined
+                ) as any
+            ).detail
+        ).toBeUndefined();
+    });
+
+    it("Should use a string details as detail when the message is the status phrase", function () {
         const result = rfcProblemDetailsFormatter(
             404,
             "Not Found",
             "User with ID 10 does not exist."
         ) as any;
-        expect(result.status).toBe(404);
+        expect(result.title).toBe("Not Found");
         expect(result.detail).toBe("User with ID 10 does not exist.");
         expect(result.invalidParams).toBeUndefined();
     });
 
-    it("Should format object or array details as invalidParams property", function () {
+    it("Should put a string details after the message in detail", function () {
+        const result = rfcProblemDetailsFormatter(
+            400,
+            "Invalid input",
+            "email must be valid"
+        ) as any;
+        expect(result.title).toBe("Bad Request");
+        expect(result.detail).toBe("Invalid input: email must be valid");
+        expect(
+            (rfcProblemDetailsFormatter(400, "Invalid input", "") as any).detail
+        ).toBe("Invalid input");
+    });
+
+    it("Should make an object details extension members, never overwriting standard members", function () {
+        const result = rfcProblemDetailsFormatter(404, "User 42 not found", {
+            userId: "42",
+            type: "x",
+            title: "x",
+            status: 1,
+            detail: "x",
+            instance: "x",
+        }) as any;
+        expect(result).toEqual({
+            type: "https://www.rfc-editor.org/rfc/rfc9110.html#section-15.5.5",
+            title: "Not Found",
+            status: 404,
+            detail: "User 42 not found",
+            userId: "42",
+        });
+    });
+
+    it("Should make validation issues invalidParams", function () {
+        const issues = [{ path: ["email"], message: "Invalid email" }];
+        const result = rfcProblemDetailsFormatter(400, "Validation Failed", {
+            issues,
+            source: "body",
+        }) as any;
+        expect(result.detail).toBe("Validation Failed");
+        expect(result.invalidParams).toEqual(issues);
+        expect(result.source).toBe("body");
+        expect(result.issues).toBeUndefined();
+    });
+
+    it("Should make an array details invalidParams", function () {
         const issues = [{ field: "username", message: "Required" }];
         const result = rfcProblemDetailsFormatter(
             400,
@@ -1348,8 +1416,30 @@ describe("*** Testing rfcProblemDetailsFormatter and useRfcProblemDetails ***", 
             issues
         ) as any;
         expect(result.status).toBe(400);
-        expect(result.detail).toBeUndefined();
+        expect(result.detail).toBe("Validation Failed");
         expect(result.invalidParams).toEqual(issues);
+    });
+
+    it("Should keep an issues member that is not an array as an extension member", function () {
+        const result = rfcProblemDetailsFormatter(400, "Bad", {
+            issues: "none",
+        }) as any;
+        expect(result.issues).toBe("none");
+        expect(result.invalidParams).toBeUndefined();
+    });
+
+    it("Should handle status codes without a registered phrase", function () {
+        const result = rfcProblemDetailsFormatter(
+            499,
+            "Client closed request",
+            undefined
+        ) as any;
+        expect(result.title).toBe("Unknown Error");
+        expect(result.status).toBe(499);
+        expect(result.detail).toBe("Client closed request");
+        expect(result.type).toBe(
+            "https://www.iana.org/assignments/http-status-codes/http-status-codes.xhtml"
+        );
     });
 
     it("Should format first arg as instance when it is a string", function () {
@@ -1381,16 +1471,21 @@ describe("*** Testing rfcProblemDetailsFormatter and useRfcProblemDetails ***", 
 
         const error = new KitHttpError(
             404,
-            "Not Found",
             "Target item not found",
+            undefined,
             "/items/42"
         );
         const json = JSON.parse(JSON.stringify(error));
-        expect(json.type).toBe("https://www.rfc-editor.org/rfc/rfc9110.html#section-15.5.5");
+        expect(json.type).toBe(
+            "https://www.rfc-editor.org/rfc/rfc9110.html#section-15.5.5"
+        );
         expect(json.title).toBe("Not Found");
         expect(json.status).toBe(404);
         expect(json.detail).toBe("Target item not found");
         expect(json.instance).toBe("/items/42");
+        // The instance keeps its HTTP status and message alongside the formatted members.
+        expect(error.statusCode).toBe(404);
+        expect(error.message).toBe("Target item not found");
     });
 
     it("Should verify problemDetailsFormatter is an alias for rfcProblemDetailsFormatter", function () {
@@ -1403,16 +1498,85 @@ describe("*** Testing rfcProblemDetailsFormatter and useRfcProblemDetails ***", 
 
         const error = new KitHttpError(
             400,
-            "Bad Request",
             "Missing required payload",
+            undefined,
             "/api/v1/register"
         );
         const json = JSON.parse(JSON.stringify(error));
-        expect(json.type).toBe("https://www.rfc-editor.org/rfc/rfc9110.html#section-15.5.1");
+        expect(json.type).toBe(
+            "https://www.rfc-editor.org/rfc/rfc9110.html#section-15.5.1"
+        );
         expect(json.title).toBe("Bad Request");
         expect(json.status).toBe(400);
         expect(json.detail).toBe("Missing required payload");
         expect(json.instance).toBe("/api/v1/register");
+    });
+});
+
+describe("*** Testing legacyProblemDetailsFormatter (the 1.x shape) ***", function () {
+    afterEach(function () {
+        KitHttpErrorConfig.resetFormatter();
+    });
+
+    it("Should produce exactly the 1.x output", function () {
+        expect(
+            legacyProblemDetailsFormatter(404, "Resource Not Found", undefined)
+        ).toEqual({
+            type: "https://www.rfc-editor.org/rfc/rfc9110.html#section-15.5.5",
+            title: "Resource Not Found",
+            status: 404,
+        });
+        expect(
+            legacyProblemDetailsFormatter(
+                404,
+                "Not Found",
+                "User 10 does not exist."
+            )
+        ).toEqual({
+            type: "https://www.rfc-editor.org/rfc/rfc9110.html#section-15.5.5",
+            title: "Not Found",
+            status: 404,
+            detail: "User 10 does not exist.",
+        });
+        const issues = [{ field: "username", message: "Required" }];
+        expect(
+            legacyProblemDetailsFormatter(
+                400,
+                "Validation Failed",
+                issues,
+                "/signup"
+            )
+        ).toEqual({
+            type: "https://www.rfc-editor.org/rfc/rfc9110.html#section-15.5.1",
+            title: "Validation Failed",
+            status: 400,
+            invalidParams: issues,
+            instance: "/signup",
+        });
+        expect(legacyProblemDetailsFormatter(400, "Bad", { a: 1 }, 7)).toEqual({
+            type: "https://www.rfc-editor.org/rfc/rfc9110.html#section-15.5.1",
+            title: "Bad",
+            status: 400,
+            invalidParams: { a: 1 },
+        });
+    });
+
+    it("Should be selected by useProblemDetails({ legacyProblemDetails: true })", function () {
+        KitHttpErrorConfig.useProblemDetails({ legacyProblemDetails: true });
+        expect(new KitHttpError(404, "missing").toJSON()).toMatchObject({
+            title: "missing",
+            status: 404,
+        });
+        KitHttpErrorConfig.useRfcProblemDetails({ legacyProblemDetails: true });
+        expect(new KitHttpError(409, "taken").toJSON()).toMatchObject({
+            title: "taken",
+            status: 409,
+        });
+        KitHttpErrorConfig.useProblemDetails({ legacyProblemDetails: false });
+        expect(new KitHttpError(409, "taken").toJSON()).toMatchObject({
+            title: "Conflict",
+            detail: "taken",
+        });
     });
 });
 
@@ -1423,7 +1587,10 @@ describe("*** Testing KitHttpError Headers and toResponse ***", function () {
 
     it("Should set single header using setHeader with method chaining", function () {
         const error = new KitHttpError(401, "Unauthorized");
-        const chained = error.setHeader("WWW-Authenticate", 'Bearer error="invalid_token"');
+        const chained = error.setHeader(
+            "WWW-Authenticate",
+            'Bearer error="invalid_token"'
+        );
         expect(chained).toBe(error);
         expect(error.headers).toEqual({
             "WWW-Authenticate": 'Bearer error="invalid_token"',
@@ -1487,7 +1654,9 @@ describe("*** Testing KitHttpError Headers and toResponse ***", function () {
         );
 
         const body = await response.json();
-        expect(body.type).toBe("https://www.rfc-editor.org/rfc/rfc9110.html#section-15.5.1");
+        expect(body.type).toBe(
+            "https://www.rfc-editor.org/rfc/rfc9110.html#section-15.5.1"
+        );
         expect(body.title).toBe("Bad Request");
         expect(body.status).toBe(400);
         expect(body.detail).toBe("Invalid email format");
@@ -1544,7 +1713,12 @@ describe("*** Testing KitHttpError Headers and toResponse ***", function () {
             name: "Error",
             message: "duck",
             statusCode: 400,
-            getInputs: () => ({ statusCode: 400, message: "duck", details: undefined, args: [] }),
+            getInputs: () => ({
+                statusCode: 400,
+                message: "duck",
+                details: undefined,
+                args: [],
+            }),
             toJSON: () => ({ statusCode: 400, message: "duck" }),
             setFormatter: () => duckHttp,
         };

@@ -72,4 +72,3 @@ export interface IRfcProblemDetails {
  * Alias for IRfcProblemDetails.
  */
 export type IProblemDetails = IRfcProblemDetails;
-

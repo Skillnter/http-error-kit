@@ -3,28 +3,31 @@ import {
     KitHttpErrorConfig,
     problemDetailsFormatter,
     rfcProblemDetailsFormatter,
+    legacyProblemDetailsFormatter,
     IRfcProblemDetails,
     IProblemDetails,
+    IProblemDetailsOptions,
     isKitHttpError,
     isKitError,
 } from "./http.error";
 import { KitGeneralError, isKitGeneralError } from "./general.error";
 import { IKitError } from "./interfaces/kit-error.interface";
-import {
-    CODES as STATUS_CODES,
-    getStatusDescription,
-} from "http-response-status-code";
+import { KitDynamicError } from "./classes/kit-dynamic-error.class";
+import { serializeKitError } from "./lib/serialize-kit-error.lib";
+import { ISerializeKitErrorOptions } from "./interfaces/serialize-kit-error-options.interface";
+import { ISerializedKitError } from "./interfaces/serialized-kit-error.interface";
+import { CODES as STATUS_CODES } from "http-response-status-code";
 
 /**
- * Creates a new instance of the KitGeneralError class with a status code of 400, Bad Request.
- * @extends KitHttpError | KitGeneralError
+ * An error with status code 400, Bad Request. A KitGeneralError, or a KitHttpError
+ * when a global formatter is configured at the time it is created.
  *
  * @example
  * ```typescript
  * throw new BadRequestError("Operation failed", { code: "BadRequestError" });
  * ```
  */
-export class BadRequestError extends Error {
+export class BadRequestError extends KitDynamicError {
     /**
      * Creates a new instance of the BadRequestError class.
      * @param {string} message - The error message. Defaults to "Bad Request" if not provided.
@@ -32,39 +35,26 @@ export class BadRequestError extends Error {
      * @param {...any} args - Additional arguments to pass to the formatter function.
      */
     constructor(message?: string, details?: unknown, ...args: unknown[]) {
-        /* istanbul ignore next */
-        super();
-        const BaseError = KitHttpErrorConfig.shouldUseKitHttpErrors()
-            ? KitHttpError
-            : KitGeneralError;
-        /* eslint-disable-next-line */
-        message =
-            message ??
-            /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_400).toString();
-        const instance = new BaseError(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_400 as number,
+        super(
+            STATUS_CODES.HTTP_CODE_400,
+            "BadRequestError",
             message,
             details,
-            ...args
+            args
         );
-        Object.assign(this, instance);
-        Object.setPrototypeOf(this, new.target.prototype);
-        Object.setPrototypeOf(Object.getPrototypeOf(this), BaseError.prototype);
     }
 }
 
 /**
- * Creates a new instance of the KitGeneralError class with a status code of 401, Unauthorized.
- * @extends KitHttpError | KitGeneralError
+ * An error with status code 401, Unauthorized. A KitGeneralError, or a KitHttpError
+ * when a global formatter is configured at the time it is created.
  *
  * @example
  * ```typescript
  * throw new UnauthorizedError("Operation failed", { code: "UnauthorizedError" });
  * ```
  */
-export class UnauthorizedError extends Error {
+export class UnauthorizedError extends KitDynamicError {
     /**
      * Creates a new instance of the UnauthorizedError class.
      * @param {string} message - The error message. Defaults to "Unauthorized" if not provided.
@@ -72,39 +62,26 @@ export class UnauthorizedError extends Error {
      * @param {...any} args - Additional arguments to pass to the formatter function.
      */
     constructor(message?: string, details?: unknown, ...args: unknown[]) {
-        /* istanbul ignore next */
-        super();
-        const BaseError = KitHttpErrorConfig.shouldUseKitHttpErrors()
-            ? KitHttpError
-            : KitGeneralError;
-        /* eslint-disable-next-line */
-        message =
-            message ??
-            /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_401).toString();
-        const instance = new BaseError(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_401 as number,
+        super(
+            STATUS_CODES.HTTP_CODE_401,
+            "UnauthorizedError",
             message,
             details,
-            ...args
+            args
         );
-        Object.assign(this, instance);
-        Object.setPrototypeOf(this, new.target.prototype);
-        Object.setPrototypeOf(Object.getPrototypeOf(this), BaseError.prototype);
     }
 }
 
 /**
- * Creates a new instance of the KitGeneralError class with a status code of 402, Payment Required.
- * @extends KitHttpError | KitGeneralError
+ * An error with status code 402, Payment Required. A KitGeneralError, or a KitHttpError
+ * when a global formatter is configured at the time it is created.
  *
  * @example
  * ```typescript
  * throw new PaymentRequiredError("Operation failed", { code: "PaymentRequiredError" });
  * ```
  */
-export class PaymentRequiredError extends Error {
+export class PaymentRequiredError extends KitDynamicError {
     /**
      * Creates a new instance of the PaymentRequiredError class.
      * @param {string} message - The error message. Defaults to "Payment Required" if not provided.
@@ -112,39 +89,26 @@ export class PaymentRequiredError extends Error {
      * @param {...any} args - Additional arguments to pass to the formatter function.
      */
     constructor(message?: string, details?: unknown, ...args: unknown[]) {
-        /* istanbul ignore next */
-        super();
-        const BaseError = KitHttpErrorConfig.shouldUseKitHttpErrors()
-            ? KitHttpError
-            : KitGeneralError;
-        /* eslint-disable-next-line */
-        message =
-            message ??
-            /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_402).toString();
-        const instance = new BaseError(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_402 as number,
+        super(
+            STATUS_CODES.HTTP_CODE_402,
+            "PaymentRequiredError",
             message,
             details,
-            ...args
+            args
         );
-        Object.assign(this, instance);
-        Object.setPrototypeOf(this, new.target.prototype);
-        Object.setPrototypeOf(Object.getPrototypeOf(this), BaseError.prototype);
     }
 }
 
 /**
- * Creates a new instance of the KitGeneralError class with a status code of 403, Forbidden.
- * @extends KitHttpError | KitGeneralError
+ * An error with status code 403, Forbidden. A KitGeneralError, or a KitHttpError
+ * when a global formatter is configured at the time it is created.
  *
  * @example
  * ```typescript
  * throw new ForbiddenError("Operation failed", { code: "ForbiddenError" });
  * ```
  */
-export class ForbiddenError extends Error {
+export class ForbiddenError extends KitDynamicError {
     /**
      * Creates a new instance of the ForbiddenError class.
      * @param {string} message - The error message. Defaults to "Forbidden" if not provided.
@@ -152,39 +116,26 @@ export class ForbiddenError extends Error {
      * @param {...any} args - Additional arguments to pass to the formatter function.
      */
     constructor(message?: string, details?: unknown, ...args: unknown[]) {
-        /* istanbul ignore next */
-        super();
-        const BaseError = KitHttpErrorConfig.shouldUseKitHttpErrors()
-            ? KitHttpError
-            : KitGeneralError;
-        /* eslint-disable-next-line */
-        message =
-            message ??
-            /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_403).toString();
-        const instance = new BaseError(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_403 as number,
+        super(
+            STATUS_CODES.HTTP_CODE_403,
+            "ForbiddenError",
             message,
             details,
-            ...args
+            args
         );
-        Object.assign(this, instance);
-        Object.setPrototypeOf(this, new.target.prototype);
-        Object.setPrototypeOf(Object.getPrototypeOf(this), BaseError.prototype);
     }
 }
 
 /**
- * Creates a new instance of the KitGeneralError class with a status code of 404, Not Found.
- * @extends KitHttpError | KitGeneralError
+ * An error with status code 404, Not Found. A KitGeneralError, or a KitHttpError
+ * when a global formatter is configured at the time it is created.
  *
  * @example
  * ```typescript
  * throw new NotFoundError("Operation failed", { code: "NotFoundError" });
  * ```
  */
-export class NotFoundError extends Error {
+export class NotFoundError extends KitDynamicError {
     /**
      * Creates a new instance of the NotFoundError class.
      * @param {string} message - The error message. Defaults to "Not Found" if not provided.
@@ -192,39 +143,26 @@ export class NotFoundError extends Error {
      * @param {...any} args - Additional arguments to pass to the formatter function.
      */
     constructor(message?: string, details?: unknown, ...args: unknown[]) {
-        /* istanbul ignore next */
-        super();
-        const BaseError = KitHttpErrorConfig.shouldUseKitHttpErrors()
-            ? KitHttpError
-            : KitGeneralError;
-        /* eslint-disable-next-line */
-        message =
-            message ??
-            /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_404).toString();
-        const instance = new BaseError(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_404 as number,
+        super(
+            STATUS_CODES.HTTP_CODE_404,
+            "NotFoundError",
             message,
             details,
-            ...args
+            args
         );
-        Object.assign(this, instance);
-        Object.setPrototypeOf(this, new.target.prototype);
-        Object.setPrototypeOf(Object.getPrototypeOf(this), BaseError.prototype);
     }
 }
 
 /**
- * Creates a new instance of the KitGeneralError class with a status code of 405, Method Not Allowed.
- * @extends KitHttpError | KitGeneralError
+ * An error with status code 405, Method Not Allowed. A KitGeneralError, or a KitHttpError
+ * when a global formatter is configured at the time it is created.
  *
  * @example
  * ```typescript
  * throw new MethodNotAllowedError("Operation failed", { code: "MethodNotAllowedError" });
  * ```
  */
-export class MethodNotAllowedError extends Error {
+export class MethodNotAllowedError extends KitDynamicError {
     /**
      * Creates a new instance of the MethodNotAllowedError class.
      * @param {string} message - The error message. Defaults to "Method Not Allowed" if not provided.
@@ -232,39 +170,26 @@ export class MethodNotAllowedError extends Error {
      * @param {...any} args - Additional arguments to pass to the formatter function.
      */
     constructor(message?: string, details?: unknown, ...args: unknown[]) {
-        /* istanbul ignore next */
-        super();
-        const BaseError = KitHttpErrorConfig.shouldUseKitHttpErrors()
-            ? KitHttpError
-            : KitGeneralError;
-        /* eslint-disable-next-line */
-        message =
-            message ??
-            /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_405).toString();
-        const instance = new BaseError(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_405 as number,
+        super(
+            STATUS_CODES.HTTP_CODE_405,
+            "MethodNotAllowedError",
             message,
             details,
-            ...args
+            args
         );
-        Object.assign(this, instance);
-        Object.setPrototypeOf(this, new.target.prototype);
-        Object.setPrototypeOf(Object.getPrototypeOf(this), BaseError.prototype);
     }
 }
 
 /**
- * Creates a new instance of the KitGeneralError class with a status code of 406, Not Acceptable.
- * @extends KitHttpError | KitGeneralError
+ * An error with status code 406, Not Acceptable. A KitGeneralError, or a KitHttpError
+ * when a global formatter is configured at the time it is created.
  *
  * @example
  * ```typescript
  * throw new NotAcceptableError("Operation failed", { code: "NotAcceptableError" });
  * ```
  */
-export class NotAcceptableError extends Error {
+export class NotAcceptableError extends KitDynamicError {
     /**
      * Creates a new instance of the NotAcceptableError class.
      * @param {string} message - The error message. Defaults to "Not Acceptable" if not provided.
@@ -272,39 +197,26 @@ export class NotAcceptableError extends Error {
      * @param {...any} args - Additional arguments to pass to the formatter function.
      */
     constructor(message?: string, details?: unknown, ...args: unknown[]) {
-        /* istanbul ignore next */
-        super();
-        const BaseError = KitHttpErrorConfig.shouldUseKitHttpErrors()
-            ? KitHttpError
-            : KitGeneralError;
-        /* eslint-disable-next-line */
-        message =
-            message ??
-            /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_406).toString();
-        const instance = new BaseError(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_406 as number,
+        super(
+            STATUS_CODES.HTTP_CODE_406,
+            "NotAcceptableError",
             message,
             details,
-            ...args
+            args
         );
-        Object.assign(this, instance);
-        Object.setPrototypeOf(this, new.target.prototype);
-        Object.setPrototypeOf(Object.getPrototypeOf(this), BaseError.prototype);
     }
 }
 
 /**
- * Creates a new instance of the KitGeneralError class with a status code of 407, Proxy Authentication Required.
- * @extends KitHttpError | KitGeneralError
+ * An error with status code 407, Proxy Authentication Required. A KitGeneralError, or a KitHttpError
+ * when a global formatter is configured at the time it is created.
  *
  * @example
  * ```typescript
  * throw new ProxyAuthenticationRequiredError("Operation failed", { code: "ProxyAuthenticationRequiredError" });
  * ```
  */
-export class ProxyAuthenticationRequiredError extends Error {
+export class ProxyAuthenticationRequiredError extends KitDynamicError {
     /**
      * Creates a new instance of the ProxyAuthenticationRequiredError class.
      * @param {string} message - The error message. Defaults to "Proxy Authentication Required" if not provided.
@@ -312,39 +224,26 @@ export class ProxyAuthenticationRequiredError extends Error {
      * @param {...any} args - Additional arguments to pass to the formatter function.
      */
     constructor(message?: string, details?: unknown, ...args: unknown[]) {
-        /* istanbul ignore next */
-        super();
-        const BaseError = KitHttpErrorConfig.shouldUseKitHttpErrors()
-            ? KitHttpError
-            : KitGeneralError;
-        /* eslint-disable-next-line */
-        message =
-            message ??
-            /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_407).toString();
-        const instance = new BaseError(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_407 as number,
+        super(
+            STATUS_CODES.HTTP_CODE_407,
+            "ProxyAuthenticationRequiredError",
             message,
             details,
-            ...args
+            args
         );
-        Object.assign(this, instance);
-        Object.setPrototypeOf(this, new.target.prototype);
-        Object.setPrototypeOf(Object.getPrototypeOf(this), BaseError.prototype);
     }
 }
 
 /**
- * Creates a new instance of the KitGeneralError class with a status code of 408, Request Timeout.
- * @extends KitHttpError | KitGeneralError
+ * An error with status code 408, Request Timeout. A KitGeneralError, or a KitHttpError
+ * when a global formatter is configured at the time it is created.
  *
  * @example
  * ```typescript
  * throw new RequestTimeoutError("Operation failed", { code: "RequestTimeoutError" });
  * ```
  */
-export class RequestTimeoutError extends Error {
+export class RequestTimeoutError extends KitDynamicError {
     /**
      * Creates a new instance of the RequestTimeoutError class.
      * @param {string} message - The error message. Defaults to "Request Timeout" if not provided.
@@ -352,39 +251,26 @@ export class RequestTimeoutError extends Error {
      * @param {...any} args - Additional arguments to pass to the formatter function.
      */
     constructor(message?: string, details?: unknown, ...args: unknown[]) {
-        /* istanbul ignore next */
-        super();
-        const BaseError = KitHttpErrorConfig.shouldUseKitHttpErrors()
-            ? KitHttpError
-            : KitGeneralError;
-        /* eslint-disable-next-line */
-        message =
-            message ??
-            /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_408).toString();
-        const instance = new BaseError(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_408 as number,
+        super(
+            STATUS_CODES.HTTP_CODE_408,
+            "RequestTimeoutError",
             message,
             details,
-            ...args
+            args
         );
-        Object.assign(this, instance);
-        Object.setPrototypeOf(this, new.target.prototype);
-        Object.setPrototypeOf(Object.getPrototypeOf(this), BaseError.prototype);
     }
 }
 
 /**
- * Creates a new instance of the KitGeneralError class with a status code of 409, Conflict.
- * @extends KitHttpError | KitGeneralError
+ * An error with status code 409, Conflict. A KitGeneralError, or a KitHttpError
+ * when a global formatter is configured at the time it is created.
  *
  * @example
  * ```typescript
  * throw new ConflictError("Operation failed", { code: "ConflictError" });
  * ```
  */
-export class ConflictError extends Error {
+export class ConflictError extends KitDynamicError {
     /**
      * Creates a new instance of the ConflictError class.
      * @param {string} message - The error message. Defaults to "Conflict" if not provided.
@@ -392,39 +278,26 @@ export class ConflictError extends Error {
      * @param {...any} args - Additional arguments to pass to the formatter function.
      */
     constructor(message?: string, details?: unknown, ...args: unknown[]) {
-        /* istanbul ignore next */
-        super();
-        const BaseError = KitHttpErrorConfig.shouldUseKitHttpErrors()
-            ? KitHttpError
-            : KitGeneralError;
-        /* eslint-disable-next-line */
-        message =
-            message ??
-            /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_409).toString();
-        const instance = new BaseError(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_409 as number,
+        super(
+            STATUS_CODES.HTTP_CODE_409,
+            "ConflictError",
             message,
             details,
-            ...args
+            args
         );
-        Object.assign(this, instance);
-        Object.setPrototypeOf(this, new.target.prototype);
-        Object.setPrototypeOf(Object.getPrototypeOf(this), BaseError.prototype);
     }
 }
 
 /**
- * Creates a new instance of the KitGeneralError class with a status code of 410, Gone.
- * @extends KitHttpError | KitGeneralError
+ * An error with status code 410, Gone. A KitGeneralError, or a KitHttpError
+ * when a global formatter is configured at the time it is created.
  *
  * @example
  * ```typescript
  * throw new GoneError("Operation failed", { code: "GoneError" });
  * ```
  */
-export class GoneError extends Error {
+export class GoneError extends KitDynamicError {
     /**
      * Creates a new instance of the GoneError class.
      * @param {string} message - The error message. Defaults to "Gone" if not provided.
@@ -432,39 +305,20 @@ export class GoneError extends Error {
      * @param {...any} args - Additional arguments to pass to the formatter function.
      */
     constructor(message?: string, details?: unknown, ...args: unknown[]) {
-        /* istanbul ignore next */
-        super();
-        const BaseError = KitHttpErrorConfig.shouldUseKitHttpErrors()
-            ? KitHttpError
-            : KitGeneralError;
-        /* eslint-disable-next-line */
-        message =
-            message ??
-            /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_410).toString();
-        const instance = new BaseError(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_410 as number,
-            message,
-            details,
-            ...args
-        );
-        Object.assign(this, instance);
-        Object.setPrototypeOf(this, new.target.prototype);
-        Object.setPrototypeOf(Object.getPrototypeOf(this), BaseError.prototype);
+        super(STATUS_CODES.HTTP_CODE_410, "GoneError", message, details, args);
     }
 }
 
 /**
- * Creates a new instance of the KitGeneralError class with a status code of 411, Length Required.
- * @extends KitHttpError | KitGeneralError
+ * An error with status code 411, Length Required. A KitGeneralError, or a KitHttpError
+ * when a global formatter is configured at the time it is created.
  *
  * @example
  * ```typescript
  * throw new LengthRequiredError("Operation failed", { code: "LengthRequiredError" });
  * ```
  */
-export class LengthRequiredError extends Error {
+export class LengthRequiredError extends KitDynamicError {
     /**
      * Creates a new instance of the LengthRequiredError class.
      * @param {string} message - The error message. Defaults to "Length Required" if not provided.
@@ -472,39 +326,26 @@ export class LengthRequiredError extends Error {
      * @param {...any} args - Additional arguments to pass to the formatter function.
      */
     constructor(message?: string, details?: unknown, ...args: unknown[]) {
-        /* istanbul ignore next */
-        super();
-        const BaseError = KitHttpErrorConfig.shouldUseKitHttpErrors()
-            ? KitHttpError
-            : KitGeneralError;
-        /* eslint-disable-next-line */
-        message =
-            message ??
-            /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_411).toString();
-        const instance = new BaseError(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_411 as number,
+        super(
+            STATUS_CODES.HTTP_CODE_411,
+            "LengthRequiredError",
             message,
             details,
-            ...args
+            args
         );
-        Object.assign(this, instance);
-        Object.setPrototypeOf(this, new.target.prototype);
-        Object.setPrototypeOf(Object.getPrototypeOf(this), BaseError.prototype);
     }
 }
 
 /**
- * Creates a new instance of the KitGeneralError class with a status code of 412, Precondition Failed.
- * @extends KitHttpError | KitGeneralError
+ * An error with status code 412, Precondition Failed. A KitGeneralError, or a KitHttpError
+ * when a global formatter is configured at the time it is created.
  *
  * @example
  * ```typescript
  * throw new PreconditionFailedError("Operation failed", { code: "PreconditionFailedError" });
  * ```
  */
-export class PreconditionFailedError extends Error {
+export class PreconditionFailedError extends KitDynamicError {
     /**
      * Creates a new instance of the PreconditionFailedError class.
      * @param {string} message - The error message. Defaults to "Precondition Failed" if not provided.
@@ -512,119 +353,96 @@ export class PreconditionFailedError extends Error {
      * @param {...any} args - Additional arguments to pass to the formatter function.
      */
     constructor(message?: string, details?: unknown, ...args: unknown[]) {
-        /* istanbul ignore next */
-        super();
-        const BaseError = KitHttpErrorConfig.shouldUseKitHttpErrors()
-            ? KitHttpError
-            : KitGeneralError;
-        /* eslint-disable-next-line */
-        message =
-            message ??
-            /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_412).toString();
-        const instance = new BaseError(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_412 as number,
+        super(
+            STATUS_CODES.HTTP_CODE_412,
+            "PreconditionFailedError",
             message,
             details,
-            ...args
+            args
         );
-        Object.assign(this, instance);
-        Object.setPrototypeOf(this, new.target.prototype);
-        Object.setPrototypeOf(Object.getPrototypeOf(this), BaseError.prototype);
     }
 }
 
 /**
- * Creates a new instance of the KitGeneralError class with a status code of 413, Request Entity Too Large.
- * @extends KitHttpError | KitGeneralError
+ * An error with status code 413, Content Too Large. A KitGeneralError, or a KitHttpError
+ * when a global formatter is configured at the time it is created.
  *
  * @example
  * ```typescript
- * throw new RequestTooLongError("Operation failed", { code: "RequestTooLongError" });
+ * throw new ContentTooLargeError("Operation failed", { code: "ContentTooLargeError" });
  * ```
  */
-export class RequestTooLongError extends Error {
+export class ContentTooLargeError extends KitDynamicError {
     /**
-     * Creates a new instance of the RequestTooLongError class.
-     * @param {string} message - The error message. Defaults to "Request Entity Too Large" if not provided.
+     * Creates a new instance of the ContentTooLargeError class.
+     * @param {string} message - The error message. Defaults to "Content Too Large" if not provided.
      * @param {any} [details] - Additional error details.
      * @param {...any} args - Additional arguments to pass to the formatter function.
      */
     constructor(message?: string, details?: unknown, ...args: unknown[]) {
-        /* istanbul ignore next */
-        super();
-        const BaseError = KitHttpErrorConfig.shouldUseKitHttpErrors()
-            ? KitHttpError
-            : KitGeneralError;
-        /* eslint-disable-next-line */
-        message =
-            message ??
-            /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_413).toString();
-        const instance = new BaseError(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_413 as number,
+        super(
+            STATUS_CODES.HTTP_CODE_413,
+            "ContentTooLargeError",
             message,
             details,
-            ...args
+            args
         );
-        Object.assign(this, instance);
-        Object.setPrototypeOf(this, new.target.prototype);
-        Object.setPrototypeOf(Object.getPrototypeOf(this), BaseError.prototype);
     }
 }
 
 /**
- * Creates a new instance of the KitGeneralError class with a status code of 414, Request-URI Too Long.
- * @extends KitHttpError | KitGeneralError
+ * @deprecated Renamed to ContentTooLargeError, the RFC 9110 name for 413 Content Too Large.
+ * The same class: `instanceof` and the type guards match both names.
+ */
+export const RequestTooLongError = ContentTooLargeError;
+/** @deprecated Renamed to ContentTooLargeError. */
+export type RequestTooLongError = ContentTooLargeError;
+
+/**
+ * An error with status code 414, URI Too Long. A KitGeneralError, or a KitHttpError
+ * when a global formatter is configured at the time it is created.
  *
  * @example
  * ```typescript
- * throw new RequestUriTooLongError("Operation failed", { code: "RequestUriTooLongError" });
+ * throw new UriTooLongError("Operation failed", { code: "UriTooLongError" });
  * ```
  */
-export class RequestUriTooLongError extends Error {
+export class UriTooLongError extends KitDynamicError {
     /**
-     * Creates a new instance of the RequestUriTooLongError class.
-     * @param {string} message - The error message. Defaults to "Request-URI Too Long" if not provided.
+     * Creates a new instance of the UriTooLongError class.
+     * @param {string} message - The error message. Defaults to "URI Too Long" if not provided.
      * @param {any} [details] - Additional error details.
      * @param {...any} args - Additional arguments to pass to the formatter function.
      */
     constructor(message?: string, details?: unknown, ...args: unknown[]) {
-        /* istanbul ignore next */
-        super();
-        const BaseError = KitHttpErrorConfig.shouldUseKitHttpErrors()
-            ? KitHttpError
-            : KitGeneralError;
-        /* eslint-disable-next-line */
-        message =
-            message ??
-            /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_414).toString();
-        const instance = new BaseError(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_414 as number,
+        super(
+            STATUS_CODES.HTTP_CODE_414,
+            "UriTooLongError",
             message,
             details,
-            ...args
+            args
         );
-        Object.assign(this, instance);
-        Object.setPrototypeOf(this, new.target.prototype);
-        Object.setPrototypeOf(Object.getPrototypeOf(this), BaseError.prototype);
     }
 }
 
 /**
- * Creates a new instance of the KitGeneralError class with a status code of 415, Unsupported Media Type.
- * @extends KitHttpError | KitGeneralError
+ * @deprecated Renamed to UriTooLongError, the RFC 9110 name for 414 URI Too Long.
+ * The same class: `instanceof` and the type guards match both names.
+ */
+export const RequestUriTooLongError = UriTooLongError;
+/** @deprecated Renamed to UriTooLongError. */
+export type RequestUriTooLongError = UriTooLongError;
+
+/**
+ * An error with status code 415, Unsupported Media Type. A KitGeneralError, or a KitHttpError
+ * when a global formatter is configured at the time it is created.
  *
  * @example
  * ```typescript
  * throw new UnsupportedMediaTypeError("Operation failed", { code: "UnsupportedMediaTypeError" });
  * ```
  */
-export class UnsupportedMediaTypeError extends Error {
+export class UnsupportedMediaTypeError extends KitDynamicError {
     /**
      * Creates a new instance of the UnsupportedMediaTypeError class.
      * @param {string} message - The error message. Defaults to "Unsupported Media Type" if not provided.
@@ -632,79 +450,61 @@ export class UnsupportedMediaTypeError extends Error {
      * @param {...any} args - Additional arguments to pass to the formatter function.
      */
     constructor(message?: string, details?: unknown, ...args: unknown[]) {
-        /* istanbul ignore next */
-        super();
-        const BaseError = KitHttpErrorConfig.shouldUseKitHttpErrors()
-            ? KitHttpError
-            : KitGeneralError;
-        /* eslint-disable-next-line */
-        message =
-            message ??
-            /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_415).toString();
-        const instance = new BaseError(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_415 as number,
+        super(
+            STATUS_CODES.HTTP_CODE_415,
+            "UnsupportedMediaTypeError",
             message,
             details,
-            ...args
+            args
         );
-        Object.assign(this, instance);
-        Object.setPrototypeOf(this, new.target.prototype);
-        Object.setPrototypeOf(Object.getPrototypeOf(this), BaseError.prototype);
     }
 }
 
 /**
- * Creates a new instance of the KitGeneralError class with a status code of 416, Requested Range Not Satisfiable.
- * @extends KitHttpError | KitGeneralError
+ * An error with status code 416, Range Not Satisfiable. A KitGeneralError, or a KitHttpError
+ * when a global formatter is configured at the time it is created.
  *
  * @example
  * ```typescript
- * throw new RequestedRangeNotSatisfiableError("Operation failed", { code: "RequestedRangeNotSatisfiableError" });
+ * throw new RangeNotSatisfiableError("Operation failed", { code: "RangeNotSatisfiableError" });
  * ```
  */
-export class RequestedRangeNotSatisfiableError extends Error {
+export class RangeNotSatisfiableError extends KitDynamicError {
     /**
-     * Creates a new instance of the RequestedRangeNotSatisfiableError class.
-     * @param {string} message - The error message. Defaults to "Requested Range Not Satisfiable" if not provided.
+     * Creates a new instance of the RangeNotSatisfiableError class.
+     * @param {string} message - The error message. Defaults to "Range Not Satisfiable" if not provided.
      * @param {any} [details] - Additional error details.
      * @param {...any} args - Additional arguments to pass to the formatter function.
      */
     constructor(message?: string, details?: unknown, ...args: unknown[]) {
-        /* istanbul ignore next */
-        super();
-        const BaseError = KitHttpErrorConfig.shouldUseKitHttpErrors()
-            ? KitHttpError
-            : KitGeneralError;
-        /* eslint-disable-next-line */
-        message =
-            message ??
-            /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_416).toString();
-        const instance = new BaseError(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_416 as number,
+        super(
+            STATUS_CODES.HTTP_CODE_416,
+            "RangeNotSatisfiableError",
             message,
             details,
-            ...args
+            args
         );
-        Object.assign(this, instance);
-        Object.setPrototypeOf(this, new.target.prototype);
-        Object.setPrototypeOf(Object.getPrototypeOf(this), BaseError.prototype);
     }
 }
 
 /**
- * Creates a new instance of the KitGeneralError class with a status code of 417, Expectation Failed.
- * @extends KitHttpError | KitGeneralError
+ * @deprecated Renamed to RangeNotSatisfiableError, the RFC 9110 name for 416 Range Not Satisfiable.
+ * The same class: `instanceof` and the type guards match both names.
+ */
+export const RequestedRangeNotSatisfiableError = RangeNotSatisfiableError;
+/** @deprecated Renamed to RangeNotSatisfiableError. */
+export type RequestedRangeNotSatisfiableError = RangeNotSatisfiableError;
+
+/**
+ * An error with status code 417, Expectation Failed. A KitGeneralError, or a KitHttpError
+ * when a global formatter is configured at the time it is created.
  *
  * @example
  * ```typescript
  * throw new ExpectationFailedError("Operation failed", { code: "ExpectationFailedError" });
  * ```
  */
-export class ExpectationFailedError extends Error {
+export class ExpectationFailedError extends KitDynamicError {
     /**
      * Creates a new instance of the ExpectationFailedError class.
      * @param {string} message - The error message. Defaults to "Expectation Failed" if not provided.
@@ -712,39 +512,26 @@ export class ExpectationFailedError extends Error {
      * @param {...any} args - Additional arguments to pass to the formatter function.
      */
     constructor(message?: string, details?: unknown, ...args: unknown[]) {
-        /* istanbul ignore next */
-        super();
-        const BaseError = KitHttpErrorConfig.shouldUseKitHttpErrors()
-            ? KitHttpError
-            : KitGeneralError;
-        /* eslint-disable-next-line */
-        message =
-            message ??
-            /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_417).toString();
-        const instance = new BaseError(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_417 as number,
+        super(
+            STATUS_CODES.HTTP_CODE_417,
+            "ExpectationFailedError",
             message,
             details,
-            ...args
+            args
         );
-        Object.assign(this, instance);
-        Object.setPrototypeOf(this, new.target.prototype);
-        Object.setPrototypeOf(Object.getPrototypeOf(this), BaseError.prototype);
     }
 }
 
 /**
- * Creates a new instance of the KitGeneralError class with a status code of 418, I'm a teapot.
- * @extends KitHttpError | KitGeneralError
+ * An error with status code 418, I'm a teapot. A KitGeneralError, or a KitHttpError
+ * when a global formatter is configured at the time it is created.
  *
  * @example
  * ```typescript
  * throw new ImATeapotError("Operation failed", { code: "ImATeapotError" });
  * ```
  */
-export class ImATeapotError extends Error {
+export class ImATeapotError extends KitDynamicError {
     /**
      * Creates a new instance of the ImATeapotError class.
      * @param {string} message - The error message. Defaults to "I'm a teapot" if not provided.
@@ -752,39 +539,26 @@ export class ImATeapotError extends Error {
      * @param {...any} args - Additional arguments to pass to the formatter function.
      */
     constructor(message?: string, details?: unknown, ...args: unknown[]) {
-        /* istanbul ignore next */
-        super();
-        const BaseError = KitHttpErrorConfig.shouldUseKitHttpErrors()
-            ? KitHttpError
-            : KitGeneralError;
-        /* eslint-disable-next-line */
-        message =
-            message ??
-            /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_418).toString();
-        const instance = new BaseError(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_418 as number,
+        super(
+            STATUS_CODES.HTTP_CODE_418,
+            "ImATeapotError",
             message,
             details,
-            ...args
+            args
         );
-        Object.assign(this, instance);
-        Object.setPrototypeOf(this, new.target.prototype);
-        Object.setPrototypeOf(Object.getPrototypeOf(this), BaseError.prototype);
     }
 }
 
 /**
- * Creates a new instance of the KitGeneralError class with a status code of 419, Insufficient Space on Resource.
- * @extends KitHttpError | KitGeneralError
+ * An error with status code 419, Insufficient Space on Resource. A KitGeneralError, or a KitHttpError
+ * when a global formatter is configured at the time it is created.
  *
  * @example
  * ```typescript
  * throw new InsufficientSpaceOnResourceError("Operation failed", { code: "InsufficientSpaceOnResourceError" });
  * ```
  */
-export class InsufficientSpaceOnResourceError extends Error {
+export class InsufficientSpaceOnResourceError extends KitDynamicError {
     /**
      * Creates a new instance of the InsufficientSpaceOnResourceError class.
      * @param {string} message - The error message. Defaults to "Insufficient Space on Resource" if not provided.
@@ -792,39 +566,26 @@ export class InsufficientSpaceOnResourceError extends Error {
      * @param {...any} args - Additional arguments to pass to the formatter function.
      */
     constructor(message?: string, details?: unknown, ...args: unknown[]) {
-        /* istanbul ignore next */
-        super();
-        const BaseError = KitHttpErrorConfig.shouldUseKitHttpErrors()
-            ? KitHttpError
-            : KitGeneralError;
-        /* eslint-disable-next-line */
-        message =
-            message ??
-            /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_419).toString();
-        const instance = new BaseError(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_419 as number,
+        super(
+            STATUS_CODES.HTTP_CODE_419,
+            "InsufficientSpaceOnResourceError",
             message,
             details,
-            ...args
+            args
         );
-        Object.assign(this, instance);
-        Object.setPrototypeOf(this, new.target.prototype);
-        Object.setPrototypeOf(Object.getPrototypeOf(this), BaseError.prototype);
     }
 }
 
 /**
- * Creates a new instance of the KitGeneralError class with a status code of 420, Method Failure.
- * @extends KitHttpError | KitGeneralError
+ * An error with status code 420, Method Failure. A KitGeneralError, or a KitHttpError
+ * when a global formatter is configured at the time it is created.
  *
  * @example
  * ```typescript
  * throw new MethodFailureError("Operation failed", { code: "MethodFailureError" });
  * ```
  */
-export class MethodFailureError extends Error {
+export class MethodFailureError extends KitDynamicError {
     /**
      * Creates a new instance of the MethodFailureError class.
      * @param {string} message - The error message. Defaults to "Method Failure" if not provided.
@@ -832,39 +593,26 @@ export class MethodFailureError extends Error {
      * @param {...any} args - Additional arguments to pass to the formatter function.
      */
     constructor(message?: string, details?: unknown, ...args: unknown[]) {
-        /* istanbul ignore next */
-        super();
-        const BaseError = KitHttpErrorConfig.shouldUseKitHttpErrors()
-            ? KitHttpError
-            : KitGeneralError;
-        /* eslint-disable-next-line */
-        message =
-            message ??
-            /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_420).toString();
-        const instance = new BaseError(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_420 as number,
+        super(
+            STATUS_CODES.HTTP_CODE_420,
+            "MethodFailureError",
             message,
             details,
-            ...args
+            args
         );
-        Object.assign(this, instance);
-        Object.setPrototypeOf(this, new.target.prototype);
-        Object.setPrototypeOf(Object.getPrototypeOf(this), BaseError.prototype);
     }
 }
 
 /**
- * Creates a new instance of the KitGeneralError class with a status code of 421, Misdirected Request.
- * @extends KitHttpError | KitGeneralError
+ * An error with status code 421, Misdirected Request. A KitGeneralError, or a KitHttpError
+ * when a global formatter is configured at the time it is created.
  *
  * @example
  * ```typescript
  * throw new MisdirectedRequestError("Operation failed", { code: "MisdirectedRequestError" });
  * ```
  */
-export class MisdirectedRequestError extends Error {
+export class MisdirectedRequestError extends KitDynamicError {
     /**
      * Creates a new instance of the MisdirectedRequestError class.
      * @param {string} message - The error message. Defaults to "Misdirected Request" if not provided.
@@ -872,79 +620,61 @@ export class MisdirectedRequestError extends Error {
      * @param {...any} args - Additional arguments to pass to the formatter function.
      */
     constructor(message?: string, details?: unknown, ...args: unknown[]) {
-        /* istanbul ignore next */
-        super();
-        const BaseError = KitHttpErrorConfig.shouldUseKitHttpErrors()
-            ? KitHttpError
-            : KitGeneralError;
-        /* eslint-disable-next-line */
-        message =
-            message ??
-            /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_421).toString();
-        const instance = new BaseError(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_421 as number,
+        super(
+            STATUS_CODES.HTTP_CODE_421,
+            "MisdirectedRequestError",
             message,
             details,
-            ...args
+            args
         );
-        Object.assign(this, instance);
-        Object.setPrototypeOf(this, new.target.prototype);
-        Object.setPrototypeOf(Object.getPrototypeOf(this), BaseError.prototype);
     }
 }
 
 /**
- * Creates a new instance of the KitGeneralError class with a status code of 422, Unprocessable Entity.
- * @extends KitHttpError | KitGeneralError
+ * An error with status code 422, Unprocessable Content. A KitGeneralError, or a KitHttpError
+ * when a global formatter is configured at the time it is created.
  *
  * @example
  * ```typescript
- * throw new UnprocessableEntityError("Operation failed", { code: "UnprocessableEntityError" });
+ * throw new UnprocessableContentError("Operation failed", { code: "UnprocessableContentError" });
  * ```
  */
-export class UnprocessableEntityError extends Error {
+export class UnprocessableContentError extends KitDynamicError {
     /**
-     * Creates a new instance of the UnprocessableEntityError class.
-     * @param {string} message - The error message. Defaults to "Unprocessable Entity" if not provided.
+     * Creates a new instance of the UnprocessableContentError class.
+     * @param {string} message - The error message. Defaults to "Unprocessable Content" if not provided.
      * @param {any} [details] - Additional error details.
      * @param {...any} args - Additional arguments to pass to the formatter function.
      */
     constructor(message?: string, details?: unknown, ...args: unknown[]) {
-        /* istanbul ignore next */
-        super();
-        const BaseError = KitHttpErrorConfig.shouldUseKitHttpErrors()
-            ? KitHttpError
-            : KitGeneralError;
-        /* eslint-disable-next-line */
-        message =
-            message ??
-            /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_422).toString();
-        const instance = new BaseError(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_422 as number,
+        super(
+            STATUS_CODES.HTTP_CODE_422,
+            "UnprocessableContentError",
             message,
             details,
-            ...args
+            args
         );
-        Object.assign(this, instance);
-        Object.setPrototypeOf(this, new.target.prototype);
-        Object.setPrototypeOf(Object.getPrototypeOf(this), BaseError.prototype);
     }
 }
 
 /**
- * Creates a new instance of the KitGeneralError class with a status code of 423, Locked.
- * @extends KitHttpError | KitGeneralError
+ * @deprecated Renamed to UnprocessableContentError, the RFC 9110 name for 422 Unprocessable Content.
+ * The same class: `instanceof` and the type guards match both names.
+ */
+export const UnprocessableEntityError = UnprocessableContentError;
+/** @deprecated Renamed to UnprocessableContentError. */
+export type UnprocessableEntityError = UnprocessableContentError;
+
+/**
+ * An error with status code 423, Locked. A KitGeneralError, or a KitHttpError
+ * when a global formatter is configured at the time it is created.
  *
  * @example
  * ```typescript
  * throw new LockedError("Operation failed", { code: "LockedError" });
  * ```
  */
-export class LockedError extends Error {
+export class LockedError extends KitDynamicError {
     /**
      * Creates a new instance of the LockedError class.
      * @param {string} message - The error message. Defaults to "Locked" if not provided.
@@ -952,39 +682,26 @@ export class LockedError extends Error {
      * @param {...any} args - Additional arguments to pass to the formatter function.
      */
     constructor(message?: string, details?: unknown, ...args: unknown[]) {
-        /* istanbul ignore next */
-        super();
-        const BaseError = KitHttpErrorConfig.shouldUseKitHttpErrors()
-            ? KitHttpError
-            : KitGeneralError;
-        /* eslint-disable-next-line */
-        message =
-            message ??
-            /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_423).toString();
-        const instance = new BaseError(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_423 as number,
+        super(
+            STATUS_CODES.HTTP_CODE_423,
+            "LockedError",
             message,
             details,
-            ...args
+            args
         );
-        Object.assign(this, instance);
-        Object.setPrototypeOf(this, new.target.prototype);
-        Object.setPrototypeOf(Object.getPrototypeOf(this), BaseError.prototype);
     }
 }
 
 /**
- * Creates a new instance of the KitGeneralError class with a status code of 424, Failed Dependency.
- * @extends KitHttpError | KitGeneralError
+ * An error with status code 424, Failed Dependency. A KitGeneralError, or a KitHttpError
+ * when a global formatter is configured at the time it is created.
  *
  * @example
  * ```typescript
  * throw new FailedDependencyError("Operation failed", { code: "FailedDependencyError" });
  * ```
  */
-export class FailedDependencyError extends Error {
+export class FailedDependencyError extends KitDynamicError {
     /**
      * Creates a new instance of the FailedDependencyError class.
      * @param {string} message - The error message. Defaults to "Failed Dependency" if not provided.
@@ -992,39 +709,26 @@ export class FailedDependencyError extends Error {
      * @param {...any} args - Additional arguments to pass to the formatter function.
      */
     constructor(message?: string, details?: unknown, ...args: unknown[]) {
-        /* istanbul ignore next */
-        super();
-        const BaseError = KitHttpErrorConfig.shouldUseKitHttpErrors()
-            ? KitHttpError
-            : KitGeneralError;
-        /* eslint-disable-next-line */
-        message =
-            message ??
-            /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_424).toString();
-        const instance = new BaseError(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_424 as number,
+        super(
+            STATUS_CODES.HTTP_CODE_424,
+            "FailedDependencyError",
             message,
             details,
-            ...args
+            args
         );
-        Object.assign(this, instance);
-        Object.setPrototypeOf(this, new.target.prototype);
-        Object.setPrototypeOf(Object.getPrototypeOf(this), BaseError.prototype);
     }
 }
 
 /**
- * Creates a new instance of the KitGeneralError class with a status code of 425, Too Early.
- * @extends KitHttpError | KitGeneralError
+ * An error with status code 425, Too Early. A KitGeneralError, or a KitHttpError
+ * when a global formatter is configured at the time it is created.
  *
  * @example
  * ```typescript
  * throw new TooEarlyError("Operation failed", { code: "TooEarlyError" });
  * ```
  */
-export class TooEarlyError extends Error {
+export class TooEarlyError extends KitDynamicError {
     /**
      * Creates a new instance of the TooEarlyError class.
      * @param {string} message - The error message. Defaults to "Too Early" if not provided.
@@ -1032,39 +736,26 @@ export class TooEarlyError extends Error {
      * @param {...any} args - Additional arguments to pass to the formatter function.
      */
     constructor(message?: string, details?: unknown, ...args: unknown[]) {
-        /* istanbul ignore next */
-        super();
-        const BaseError = KitHttpErrorConfig.shouldUseKitHttpErrors()
-            ? KitHttpError
-            : KitGeneralError;
-        /* eslint-disable-next-line */
-        message =
-            message ??
-            /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_425).toString();
-        const instance = new BaseError(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_425 as number,
+        super(
+            STATUS_CODES.HTTP_CODE_425,
+            "TooEarlyError",
             message,
             details,
-            ...args
+            args
         );
-        Object.assign(this, instance);
-        Object.setPrototypeOf(this, new.target.prototype);
-        Object.setPrototypeOf(Object.getPrototypeOf(this), BaseError.prototype);
     }
 }
 
 /**
- * Creates a new instance of the KitGeneralError class with a status code of 426, Upgrade Required.
- * @extends KitHttpError | KitGeneralError
+ * An error with status code 426, Upgrade Required. A KitGeneralError, or a KitHttpError
+ * when a global formatter is configured at the time it is created.
  *
  * @example
  * ```typescript
  * throw new UpgradeRequiredError("Operation failed", { code: "UpgradeRequiredError" });
  * ```
  */
-export class UpgradeRequiredError extends Error {
+export class UpgradeRequiredError extends KitDynamicError {
     /**
      * Creates a new instance of the UpgradeRequiredError class.
      * @param {string} message - The error message. Defaults to "Upgrade Required" if not provided.
@@ -1072,39 +763,26 @@ export class UpgradeRequiredError extends Error {
      * @param {...any} args - Additional arguments to pass to the formatter function.
      */
     constructor(message?: string, details?: unknown, ...args: unknown[]) {
-        /* istanbul ignore next */
-        super();
-        const BaseError = KitHttpErrorConfig.shouldUseKitHttpErrors()
-            ? KitHttpError
-            : KitGeneralError;
-        /* eslint-disable-next-line */
-        message =
-            message ??
-            /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_426).toString();
-        const instance = new BaseError(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_426 as number,
+        super(
+            STATUS_CODES.HTTP_CODE_426,
+            "UpgradeRequiredError",
             message,
             details,
-            ...args
+            args
         );
-        Object.assign(this, instance);
-        Object.setPrototypeOf(this, new.target.prototype);
-        Object.setPrototypeOf(Object.getPrototypeOf(this), BaseError.prototype);
     }
 }
 
 /**
- * Creates a new instance of the KitGeneralError class with a status code of 428, Precondition Required.
- * @extends KitHttpError | KitGeneralError
+ * An error with status code 428, Precondition Required. A KitGeneralError, or a KitHttpError
+ * when a global formatter is configured at the time it is created.
  *
  * @example
  * ```typescript
  * throw new PreconditionRequiredError("Operation failed", { code: "PreconditionRequiredError" });
  * ```
  */
-export class PreconditionRequiredError extends Error {
+export class PreconditionRequiredError extends KitDynamicError {
     /**
      * Creates a new instance of the PreconditionRequiredError class.
      * @param {string} message - The error message. Defaults to "Precondition Required" if not provided.
@@ -1112,39 +790,26 @@ export class PreconditionRequiredError extends Error {
      * @param {...any} args - Additional arguments to pass to the formatter function.
      */
     constructor(message?: string, details?: unknown, ...args: unknown[]) {
-        /* istanbul ignore next */
-        super();
-        const BaseError = KitHttpErrorConfig.shouldUseKitHttpErrors()
-            ? KitHttpError
-            : KitGeneralError;
-        /* eslint-disable-next-line */
-        message =
-            message ??
-            /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_428).toString();
-        const instance = new BaseError(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_428 as number,
+        super(
+            STATUS_CODES.HTTP_CODE_428,
+            "PreconditionRequiredError",
             message,
             details,
-            ...args
+            args
         );
-        Object.assign(this, instance);
-        Object.setPrototypeOf(this, new.target.prototype);
-        Object.setPrototypeOf(Object.getPrototypeOf(this), BaseError.prototype);
     }
 }
 
 /**
- * Creates a new instance of the KitGeneralError class with a status code of 429, Too Many Requests.
- * @extends KitHttpError | KitGeneralError
+ * An error with status code 429, Too Many Requests. A KitGeneralError, or a KitHttpError
+ * when a global formatter is configured at the time it is created.
  *
  * @example
  * ```typescript
  * throw new TooManyRequestsError("Operation failed", { code: "TooManyRequestsError" });
  * ```
  */
-export class TooManyRequestsError extends Error {
+export class TooManyRequestsError extends KitDynamicError {
     /**
      * Creates a new instance of the TooManyRequestsError class.
      * @param {string} message - The error message. Defaults to "Too Many Requests" if not provided.
@@ -1152,39 +817,26 @@ export class TooManyRequestsError extends Error {
      * @param {...any} args - Additional arguments to pass to the formatter function.
      */
     constructor(message?: string, details?: unknown, ...args: unknown[]) {
-        /* istanbul ignore next */
-        super();
-        const BaseError = KitHttpErrorConfig.shouldUseKitHttpErrors()
-            ? KitHttpError
-            : KitGeneralError;
-        /* eslint-disable-next-line */
-        message =
-            message ??
-            /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_429).toString();
-        const instance = new BaseError(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_429 as number,
+        super(
+            STATUS_CODES.HTTP_CODE_429,
+            "TooManyRequestsError",
             message,
             details,
-            ...args
+            args
         );
-        Object.assign(this, instance);
-        Object.setPrototypeOf(this, new.target.prototype);
-        Object.setPrototypeOf(Object.getPrototypeOf(this), BaseError.prototype);
     }
 }
 
 /**
- * Creates a new instance of the KitGeneralError class with a status code of 431, Request Header Fields Too Large.
- * @extends KitHttpError | KitGeneralError
+ * An error with status code 431, Request Header Fields Too Large. A KitGeneralError, or a KitHttpError
+ * when a global formatter is configured at the time it is created.
  *
  * @example
  * ```typescript
  * throw new RequestHeaderFieldsTooLargeError("Operation failed", { code: "RequestHeaderFieldsTooLargeError" });
  * ```
  */
-export class RequestHeaderFieldsTooLargeError extends Error {
+export class RequestHeaderFieldsTooLargeError extends KitDynamicError {
     /**
      * Creates a new instance of the RequestHeaderFieldsTooLargeError class.
      * @param {string} message - The error message. Defaults to "Request Header Fields Too Large" if not provided.
@@ -1192,39 +844,26 @@ export class RequestHeaderFieldsTooLargeError extends Error {
      * @param {...any} args - Additional arguments to pass to the formatter function.
      */
     constructor(message?: string, details?: unknown, ...args: unknown[]) {
-        /* istanbul ignore next */
-        super();
-        const BaseError = KitHttpErrorConfig.shouldUseKitHttpErrors()
-            ? KitHttpError
-            : KitGeneralError;
-        /* eslint-disable-next-line */
-        message =
-            message ??
-            /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_431).toString();
-        const instance = new BaseError(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_431 as number,
+        super(
+            STATUS_CODES.HTTP_CODE_431,
+            "RequestHeaderFieldsTooLargeError",
             message,
             details,
-            ...args
+            args
         );
-        Object.assign(this, instance);
-        Object.setPrototypeOf(this, new.target.prototype);
-        Object.setPrototypeOf(Object.getPrototypeOf(this), BaseError.prototype);
     }
 }
 
 /**
- * Creates a new instance of the KitGeneralError class with a status code of 451, Unavailable For Legal Reasons.
- * @extends KitHttpError | KitGeneralError
+ * An error with status code 451, Unavailable For Legal Reasons. A KitGeneralError, or a KitHttpError
+ * when a global formatter is configured at the time it is created.
  *
  * @example
  * ```typescript
  * throw new UnavailableForLegalReasonsError("Operation failed", { code: "UnavailableForLegalReasonsError" });
  * ```
  */
-export class UnavailableForLegalReasonsError extends Error {
+export class UnavailableForLegalReasonsError extends KitDynamicError {
     /**
      * Creates a new instance of the UnavailableForLegalReasonsError class.
      * @param {string} message - The error message. Defaults to "Unavailable For Legal Reasons" if not provided.
@@ -1232,39 +871,26 @@ export class UnavailableForLegalReasonsError extends Error {
      * @param {...any} args - Additional arguments to pass to the formatter function.
      */
     constructor(message?: string, details?: unknown, ...args: unknown[]) {
-        /* istanbul ignore next */
-        super();
-        const BaseError = KitHttpErrorConfig.shouldUseKitHttpErrors()
-            ? KitHttpError
-            : KitGeneralError;
-        /* eslint-disable-next-line */
-        message =
-            message ??
-            /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_451).toString();
-        const instance = new BaseError(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_451 as number,
+        super(
+            STATUS_CODES.HTTP_CODE_451,
+            "UnavailableForLegalReasonsError",
             message,
             details,
-            ...args
+            args
         );
-        Object.assign(this, instance);
-        Object.setPrototypeOf(this, new.target.prototype);
-        Object.setPrototypeOf(Object.getPrototypeOf(this), BaseError.prototype);
     }
 }
 
 /**
- * Creates a new instance of the KitGeneralError class with a status code of 500, Internal Server Error.
- * @extends KitHttpError | KitGeneralError
+ * An error with status code 500, Internal Server Error. A KitGeneralError, or a KitHttpError
+ * when a global formatter is configured at the time it is created.
  *
  * @example
  * ```typescript
  * throw new InternalServerError("Operation failed", { code: "InternalServerError" });
  * ```
  */
-export class InternalServerError extends Error {
+export class InternalServerError extends KitDynamicError {
     /**
      * Creates a new instance of the InternalServerError class.
      * @param {string} message - The error message. Defaults to "Internal Server Error" if not provided.
@@ -1272,39 +898,26 @@ export class InternalServerError extends Error {
      * @param {...any} args - Additional arguments to pass to the formatter function.
      */
     constructor(message?: string, details?: unknown, ...args: unknown[]) {
-        /* istanbul ignore next */
-        super();
-        const BaseError = KitHttpErrorConfig.shouldUseKitHttpErrors()
-            ? KitHttpError
-            : KitGeneralError;
-        /* eslint-disable-next-line */
-        message =
-            message ??
-            /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_500).toString();
-        const instance = new BaseError(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_500 as number,
+        super(
+            STATUS_CODES.HTTP_CODE_500,
+            "InternalServerError",
             message,
             details,
-            ...args
+            args
         );
-        Object.assign(this, instance);
-        Object.setPrototypeOf(this, new.target.prototype);
-        Object.setPrototypeOf(Object.getPrototypeOf(this), BaseError.prototype);
     }
 }
 
 /**
- * Creates a new instance of the KitGeneralError class with a status code of 501, Not Implemented.
- * @extends KitHttpError | KitGeneralError
+ * An error with status code 501, Not Implemented. A KitGeneralError, or a KitHttpError
+ * when a global formatter is configured at the time it is created.
  *
  * @example
  * ```typescript
  * throw new NotImplementedError("Operation failed", { code: "NotImplementedError" });
  * ```
  */
-export class NotImplementedError extends Error {
+export class NotImplementedError extends KitDynamicError {
     /**
      * Creates a new instance of the NotImplementedError class.
      * @param {string} message - The error message. Defaults to "Not Implemented" if not provided.
@@ -1312,39 +925,26 @@ export class NotImplementedError extends Error {
      * @param {...any} args - Additional arguments to pass to the formatter function.
      */
     constructor(message?: string, details?: unknown, ...args: unknown[]) {
-        /* istanbul ignore next */
-        super();
-        const BaseError = KitHttpErrorConfig.shouldUseKitHttpErrors()
-            ? KitHttpError
-            : KitGeneralError;
-        /* eslint-disable-next-line */
-        message =
-            message ??
-            /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_501).toString();
-        const instance = new BaseError(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_501 as number,
+        super(
+            STATUS_CODES.HTTP_CODE_501,
+            "NotImplementedError",
             message,
             details,
-            ...args
+            args
         );
-        Object.assign(this, instance);
-        Object.setPrototypeOf(this, new.target.prototype);
-        Object.setPrototypeOf(Object.getPrototypeOf(this), BaseError.prototype);
     }
 }
 
 /**
- * Creates a new instance of the KitGeneralError class with a status code of 502, Bad Gateway.
- * @extends KitHttpError | KitGeneralError
+ * An error with status code 502, Bad Gateway. A KitGeneralError, or a KitHttpError
+ * when a global formatter is configured at the time it is created.
  *
  * @example
  * ```typescript
  * throw new BadGatewayError("Operation failed", { code: "BadGatewayError" });
  * ```
  */
-export class BadGatewayError extends Error {
+export class BadGatewayError extends KitDynamicError {
     /**
      * Creates a new instance of the BadGatewayError class.
      * @param {string} message - The error message. Defaults to "Bad Gateway" if not provided.
@@ -1352,39 +952,26 @@ export class BadGatewayError extends Error {
      * @param {...any} args - Additional arguments to pass to the formatter function.
      */
     constructor(message?: string, details?: unknown, ...args: unknown[]) {
-        /* istanbul ignore next */
-        super();
-        const BaseError = KitHttpErrorConfig.shouldUseKitHttpErrors()
-            ? KitHttpError
-            : KitGeneralError;
-        /* eslint-disable-next-line */
-        message =
-            message ??
-            /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_502).toString();
-        const instance = new BaseError(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_502 as number,
+        super(
+            STATUS_CODES.HTTP_CODE_502,
+            "BadGatewayError",
             message,
             details,
-            ...args
+            args
         );
-        Object.assign(this, instance);
-        Object.setPrototypeOf(this, new.target.prototype);
-        Object.setPrototypeOf(Object.getPrototypeOf(this), BaseError.prototype);
     }
 }
 
 /**
- * Creates a new instance of the KitGeneralError class with a status code of 503, Service Unavailable.
- * @extends KitHttpError | KitGeneralError
+ * An error with status code 503, Service Unavailable. A KitGeneralError, or a KitHttpError
+ * when a global formatter is configured at the time it is created.
  *
  * @example
  * ```typescript
  * throw new ServiceUnavailableError("Operation failed", { code: "ServiceUnavailableError" });
  * ```
  */
-export class ServiceUnavailableError extends Error {
+export class ServiceUnavailableError extends KitDynamicError {
     /**
      * Creates a new instance of the ServiceUnavailableError class.
      * @param {string} message - The error message. Defaults to "Service Unavailable" if not provided.
@@ -1392,39 +979,26 @@ export class ServiceUnavailableError extends Error {
      * @param {...any} args - Additional arguments to pass to the formatter function.
      */
     constructor(message?: string, details?: unknown, ...args: unknown[]) {
-        /* istanbul ignore next */
-        super();
-        const BaseError = KitHttpErrorConfig.shouldUseKitHttpErrors()
-            ? KitHttpError
-            : KitGeneralError;
-        /* eslint-disable-next-line */
-        message =
-            message ??
-            /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_503).toString();
-        const instance = new BaseError(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_503 as number,
+        super(
+            STATUS_CODES.HTTP_CODE_503,
+            "ServiceUnavailableError",
             message,
             details,
-            ...args
+            args
         );
-        Object.assign(this, instance);
-        Object.setPrototypeOf(this, new.target.prototype);
-        Object.setPrototypeOf(Object.getPrototypeOf(this), BaseError.prototype);
     }
 }
 
 /**
- * Creates a new instance of the KitGeneralError class with a status code of 504, Gateway Timeout.
- * @extends KitHttpError | KitGeneralError
+ * An error with status code 504, Gateway Timeout. A KitGeneralError, or a KitHttpError
+ * when a global formatter is configured at the time it is created.
  *
  * @example
  * ```typescript
  * throw new GatewayTimeoutError("Operation failed", { code: "GatewayTimeoutError" });
  * ```
  */
-export class GatewayTimeoutError extends Error {
+export class GatewayTimeoutError extends KitDynamicError {
     /**
      * Creates a new instance of the GatewayTimeoutError class.
      * @param {string} message - The error message. Defaults to "Gateway Timeout" if not provided.
@@ -1432,39 +1006,26 @@ export class GatewayTimeoutError extends Error {
      * @param {...any} args - Additional arguments to pass to the formatter function.
      */
     constructor(message?: string, details?: unknown, ...args: unknown[]) {
-        /* istanbul ignore next */
-        super();
-        const BaseError = KitHttpErrorConfig.shouldUseKitHttpErrors()
-            ? KitHttpError
-            : KitGeneralError;
-        /* eslint-disable-next-line */
-        message =
-            message ??
-            /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_504).toString();
-        const instance = new BaseError(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_504 as number,
+        super(
+            STATUS_CODES.HTTP_CODE_504,
+            "GatewayTimeoutError",
             message,
             details,
-            ...args
+            args
         );
-        Object.assign(this, instance);
-        Object.setPrototypeOf(this, new.target.prototype);
-        Object.setPrototypeOf(Object.getPrototypeOf(this), BaseError.prototype);
     }
 }
 
 /**
- * Creates a new instance of the KitGeneralError class with a status code of 505, HTTP Version Not Supported.
- * @extends KitHttpError | KitGeneralError
+ * An error with status code 505, HTTP Version Not Supported. A KitGeneralError, or a KitHttpError
+ * when a global formatter is configured at the time it is created.
  *
  * @example
  * ```typescript
  * throw new HttpVersionNotSupportedError("Operation failed", { code: "HttpVersionNotSupportedError" });
  * ```
  */
-export class HttpVersionNotSupportedError extends Error {
+export class HttpVersionNotSupportedError extends KitDynamicError {
     /**
      * Creates a new instance of the HttpVersionNotSupportedError class.
      * @param {string} message - The error message. Defaults to "HTTP Version Not Supported" if not provided.
@@ -1472,39 +1033,26 @@ export class HttpVersionNotSupportedError extends Error {
      * @param {...any} args - Additional arguments to pass to the formatter function.
      */
     constructor(message?: string, details?: unknown, ...args: unknown[]) {
-        /* istanbul ignore next */
-        super();
-        const BaseError = KitHttpErrorConfig.shouldUseKitHttpErrors()
-            ? KitHttpError
-            : KitGeneralError;
-        /* eslint-disable-next-line */
-        message =
-            message ??
-            /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_505).toString();
-        const instance = new BaseError(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_505 as number,
+        super(
+            STATUS_CODES.HTTP_CODE_505,
+            "HttpVersionNotSupportedError",
             message,
             details,
-            ...args
+            args
         );
-        Object.assign(this, instance);
-        Object.setPrototypeOf(this, new.target.prototype);
-        Object.setPrototypeOf(Object.getPrototypeOf(this), BaseError.prototype);
     }
 }
 
 /**
- * Creates a new instance of the KitGeneralError class with a status code of 506, Variant Also Negotiates.
- * @extends KitHttpError | KitGeneralError
+ * An error with status code 506, Variant Also Negotiates. A KitGeneralError, or a KitHttpError
+ * when a global formatter is configured at the time it is created.
  *
  * @example
  * ```typescript
  * throw new VariantAlsoNegotiatesError("Operation failed", { code: "VariantAlsoNegotiatesError" });
  * ```
  */
-export class VariantAlsoNegotiatesError extends Error {
+export class VariantAlsoNegotiatesError extends KitDynamicError {
     /**
      * Creates a new instance of the VariantAlsoNegotiatesError class.
      * @param {string} message - The error message. Defaults to "Variant Also Negotiates" if not provided.
@@ -1512,39 +1060,26 @@ export class VariantAlsoNegotiatesError extends Error {
      * @param {...any} args - Additional arguments to pass to the formatter function.
      */
     constructor(message?: string, details?: unknown, ...args: unknown[]) {
-        /* istanbul ignore next */
-        super();
-        const BaseError = KitHttpErrorConfig.shouldUseKitHttpErrors()
-            ? KitHttpError
-            : KitGeneralError;
-        /* eslint-disable-next-line */
-        message =
-            message ??
-            /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_506).toString();
-        const instance = new BaseError(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_506 as number,
+        super(
+            STATUS_CODES.HTTP_CODE_506,
+            "VariantAlsoNegotiatesError",
             message,
             details,
-            ...args
+            args
         );
-        Object.assign(this, instance);
-        Object.setPrototypeOf(this, new.target.prototype);
-        Object.setPrototypeOf(Object.getPrototypeOf(this), BaseError.prototype);
     }
 }
 
 /**
- * Creates a new instance of the KitGeneralError class with a status code of 507, Insufficient Storage.
- * @extends KitHttpError | KitGeneralError
+ * An error with status code 507, Insufficient Storage. A KitGeneralError, or a KitHttpError
+ * when a global formatter is configured at the time it is created.
  *
  * @example
  * ```typescript
  * throw new InsufficientStorageError("Operation failed", { code: "InsufficientStorageError" });
  * ```
  */
-export class InsufficientStorageError extends Error {
+export class InsufficientStorageError extends KitDynamicError {
     /**
      * Creates a new instance of the InsufficientStorageError class.
      * @param {string} message - The error message. Defaults to "Insufficient Storage" if not provided.
@@ -1552,39 +1087,26 @@ export class InsufficientStorageError extends Error {
      * @param {...any} args - Additional arguments to pass to the formatter function.
      */
     constructor(message?: string, details?: unknown, ...args: unknown[]) {
-        /* istanbul ignore next */
-        super();
-        const BaseError = KitHttpErrorConfig.shouldUseKitHttpErrors()
-            ? KitHttpError
-            : KitGeneralError;
-        /* eslint-disable-next-line */
-        message =
-            message ??
-            /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_507).toString();
-        const instance = new BaseError(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_507 as number,
+        super(
+            STATUS_CODES.HTTP_CODE_507,
+            "InsufficientStorageError",
             message,
             details,
-            ...args
+            args
         );
-        Object.assign(this, instance);
-        Object.setPrototypeOf(this, new.target.prototype);
-        Object.setPrototypeOf(Object.getPrototypeOf(this), BaseError.prototype);
     }
 }
 
 /**
- * Creates a new instance of the KitGeneralError class with a status code of 508, Loop Detected.
- * @extends KitHttpError | KitGeneralError
+ * An error with status code 508, Loop Detected. A KitGeneralError, or a KitHttpError
+ * when a global formatter is configured at the time it is created.
  *
  * @example
  * ```typescript
  * throw new LoopDetectedError("Operation failed", { code: "LoopDetectedError" });
  * ```
  */
-export class LoopDetectedError extends Error {
+export class LoopDetectedError extends KitDynamicError {
     /**
      * Creates a new instance of the LoopDetectedError class.
      * @param {string} message - The error message. Defaults to "Loop Detected" if not provided.
@@ -1592,39 +1114,26 @@ export class LoopDetectedError extends Error {
      * @param {...any} args - Additional arguments to pass to the formatter function.
      */
     constructor(message?: string, details?: unknown, ...args: unknown[]) {
-        /* istanbul ignore next */
-        super();
-        const BaseError = KitHttpErrorConfig.shouldUseKitHttpErrors()
-            ? KitHttpError
-            : KitGeneralError;
-        /* eslint-disable-next-line */
-        message =
-            message ??
-            /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_508).toString();
-        const instance = new BaseError(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_508 as number,
+        super(
+            STATUS_CODES.HTTP_CODE_508,
+            "LoopDetectedError",
             message,
             details,
-            ...args
+            args
         );
-        Object.assign(this, instance);
-        Object.setPrototypeOf(this, new.target.prototype);
-        Object.setPrototypeOf(Object.getPrototypeOf(this), BaseError.prototype);
     }
 }
 
 /**
- * Creates a new instance of the KitGeneralError class with a status code of 510, Not Extended.
- * @extends KitHttpError | KitGeneralError
+ * An error with status code 510, Not Extended. A KitGeneralError, or a KitHttpError
+ * when a global formatter is configured at the time it is created.
  *
  * @example
  * ```typescript
  * throw new NotExtendedError("Operation failed", { code: "NotExtendedError" });
  * ```
  */
-export class NotExtendedError extends Error {
+export class NotExtendedError extends KitDynamicError {
     /**
      * Creates a new instance of the NotExtendedError class.
      * @param {string} message - The error message. Defaults to "Not Extended" if not provided.
@@ -1632,39 +1141,26 @@ export class NotExtendedError extends Error {
      * @param {...any} args - Additional arguments to pass to the formatter function.
      */
     constructor(message?: string, details?: unknown, ...args: unknown[]) {
-        /* istanbul ignore next */
-        super();
-        const BaseError = KitHttpErrorConfig.shouldUseKitHttpErrors()
-            ? KitHttpError
-            : KitGeneralError;
-        /* eslint-disable-next-line */
-        message =
-            message ??
-            /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_510).toString();
-        const instance = new BaseError(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_510 as number,
+        super(
+            STATUS_CODES.HTTP_CODE_510,
+            "NotExtendedError",
             message,
             details,
-            ...args
+            args
         );
-        Object.assign(this, instance);
-        Object.setPrototypeOf(this, new.target.prototype);
-        Object.setPrototypeOf(Object.getPrototypeOf(this), BaseError.prototype);
     }
 }
 
 /**
- * Creates a new instance of the KitGeneralError class with a status code of 511, Network Authentication Required.
- * @extends KitHttpError | KitGeneralError
+ * An error with status code 511, Network Authentication Required. A KitGeneralError, or a KitHttpError
+ * when a global formatter is configured at the time it is created.
  *
  * @example
  * ```typescript
  * throw new NetworkAuthenticationRequiredError("Operation failed", { code: "NetworkAuthenticationRequiredError" });
  * ```
  */
-export class NetworkAuthenticationRequiredError extends Error {
+export class NetworkAuthenticationRequiredError extends KitDynamicError {
     /**
      * Creates a new instance of the NetworkAuthenticationRequiredError class.
      * @param {string} message - The error message. Defaults to "Network Authentication Required" if not provided.
@@ -1672,26 +1168,13 @@ export class NetworkAuthenticationRequiredError extends Error {
      * @param {...any} args - Additional arguments to pass to the formatter function.
      */
     constructor(message?: string, details?: unknown, ...args: unknown[]) {
-        /* istanbul ignore next */
-        super();
-        const BaseError = KitHttpErrorConfig.shouldUseKitHttpErrors()
-            ? KitHttpError
-            : KitGeneralError;
-        /* eslint-disable-next-line */
-        message =
-            message ??
-            /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_511).toString();
-        const instance = new BaseError(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_511 as number,
+        super(
+            STATUS_CODES.HTTP_CODE_511,
+            "NetworkAuthenticationRequiredError",
             message,
             details,
-            ...args
+            args
         );
-        Object.assign(this, instance);
-        Object.setPrototypeOf(this, new.target.prototype);
-        Object.setPrototypeOf(Object.getPrototypeOf(this), BaseError.prototype);
     }
 }
 
@@ -1701,10 +1184,15 @@ export {
     KitHttpErrorConfig,
     problemDetailsFormatter,
     rfcProblemDetailsFormatter,
+    legacyProblemDetailsFormatter,
     IRfcProblemDetails,
     IProblemDetails,
+    IProblemDetailsOptions,
     isKitHttpError,
     isKitGeneralError,
     isKitError,
     IKitError,
+    serializeKitError,
+    ISerializeKitErrorOptions,
+    ISerializedKitError,
 };

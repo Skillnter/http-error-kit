@@ -9,22 +9,22 @@ import {
     IRfcProblemDetails,
     IProblemDetails,
 } from "./interfaces/rfc.interface";
+import { IProblemDetailsOptions } from "./interfaces/problem-details-options.interface";
 import { KitGeneralError, isKitGeneralError } from "./general.error";
+import { KIT_ERROR_BRAND } from "./constants/kit-error-brand.constant";
+import { PROBLEM_DETAILS_MEMBERS } from "./constants/problem-details-members.constant";
+import { acceptDynamicKind, kitErrorKind } from "./utils/kit-brand.util";
+import { applyHttpInputs } from "./utils/http-inputs.util";
+import { nameError } from "./utils/error-name.util";
+import { sharedConfig } from "./utils/shared-config.util";
+import { toFetchResponse } from "./utils/fetch-response.util";
 
-export { IRfcProblemDetails, IProblemDetails, isKitGeneralError };
-
-/**
- * A flag indicating whether KitHttpError-based errors should be used globally.
- * When set to `true`, KitHttpError-based errors will be used; otherwise, standard errors will be used.
- * @type {boolean}
- */
-let useKitHttpErrors = false;
-
-/**
- * A constant representing the length of an empty array.
- * @constant {number}
- */
-const EMPTY_ARRAY_LENGTH = 0;
+export {
+    IRfcProblemDetails,
+    IProblemDetails,
+    IProblemDetailsOptions,
+    isKitGeneralError,
+};
 
 /**
  * Represents a customizable error with a status code, message, and optional details.
@@ -43,10 +43,11 @@ export class KitHttpError extends Error {
     [key: string]: unknown;
 
     /**
-     * The HTTP status code associated with the error.
+     * The HTTP status code associated with the error. Always set, also when a
+     * formatter is active.
      * @type {number}
      */
-    statusCode?: number;
+    statusCode!: number;
 
     /**
      * A human-readable error message.
@@ -67,14 +68,6 @@ export class KitHttpError extends Error {
     headers?: Record<string, string>;
 
     /**
-     * A default formatter function used to format error details when no instance-specific formatter is provided.
-     * @type {(statusCode: number, message: string, details?: unknown, ...args: unknown[]) => unknown}
-     * @private
-     * @static
-     */
-    private static defaultFormatter?: IFormatter;
-
-    /**
      * An instance-specific formatter function to override the global formatter.
      * @private
      * @type {(statusCode: number, message: string, details?: unknown, ...args: unknown[]) => unknown}
@@ -87,6 +80,16 @@ export class KitHttpError extends Error {
      * @type {IRawInput}
      */
     private rawInputs: IRawInput;
+
+    /**
+     * Brand shared by every build and copy of http-error-kit, so `isKitHttpError()`
+     * recognises this error even where `instanceof KitHttpError` fails (an error
+     * created by the ES module build and checked by the CommonJS build, or the reverse).
+     * @internal
+     */
+    get [KIT_ERROR_BRAND](): "http" {
+        return "http";
+    }
 
     /**
      * Initializes a new instance of the KitHttpError class.
@@ -104,26 +107,16 @@ export class KitHttpError extends Error {
         /* istanbul ignore next */
         super(message);
         this.rawInputs = { statusCode, message, details, args };
-        const formatter = KitHttpError.defaultFormatter;
-        if (formatter) {
-            Object.assign(
-                this,
-                formatter(statusCode, message, details, ...args)
-            );
-        } else {
-            this.statusCode = statusCode;
-            this.message = message;
-            this.details = details;
-            if (
-                /* eslint-disable-next-line */
-                args &&
-                Array.isArray(args) &&
-                args.length > EMPTY_ARRAY_LENGTH
-            ) {
-                Object.assign(this, ...args);
-            }
-        }
+        applyHttpInputs(
+            this,
+            sharedConfig().formatter,
+            statusCode,
+            String(message),
+            details,
+            args
+        );
         Object.setPrototypeOf(this, new.target.prototype);
+        nameError(this, "KitHttpError", KitHttpError, new.target);
     }
 
     /**
@@ -133,7 +126,7 @@ export class KitHttpError extends Error {
      * @returns {void} Does not return a value.
      */
     static _configureFormatter(formatter?: IFormatter): void {
-        KitHttpError.defaultFormatter = formatter;
+        sharedConfig().formatter = formatter;
     }
 
     /**
@@ -144,14 +137,13 @@ export class KitHttpError extends Error {
      */
     setFormatter(formatter: IFormatter): this {
         this.instanceFormatter = formatter;
-        Object.assign(
+        applyHttpInputs(
             this,
-            formatter(
-                this.rawInputs.statusCode,
-                this.rawInputs.message,
-                this.rawInputs.details,
-                ...this.rawInputs.args
-            )
+            formatter,
+            this.rawInputs.statusCode,
+            String(this.rawInputs.message),
+            this.rawInputs.details,
+            this.rawInputs.args
         );
 
         return this;
@@ -173,8 +165,7 @@ export class KitHttpError extends Error {
      * @returns {{statusCode: number, message: string, details: unknown}} A JSON-compatible object representation of this instance.
      */
     toJSON() {
-        const formatter =
-            this.instanceFormatter ?? KitHttpError.defaultFormatter;
+        const formatter = this.instanceFormatter ?? sharedConfig().formatter;
         if (formatter) {
             return formatter(
                 this.rawInputs.statusCode,
@@ -243,56 +234,24 @@ export class KitHttpError extends Error {
      * ```
      */
     toResponse(init?: ResponseInit): Response {
-        if (typeof Response === "undefined") {
-            throw new ReferenceError(
-                "Response is not defined in this environment. Ensure global fetch/Response is available (Node.js 18+ or a polyfill)."
-            );
-        }
-
-        const bodyData = this.toJSON();
-        const body = JSON.stringify(bodyData);
-        const status = this.statusCode ?? this.rawInputs.statusCode;
-
-        const isProblemDetails =
-            typeof bodyData === "object" &&
-            bodyData !== null &&
-            "type" in bodyData &&
-            "title" in bodyData &&
-            "status" in bodyData;
-
-        const headers = new Headers();
-        headers.set(
-            "Content-Type",
-            isProblemDetails
-                ? "application/problem+json"
-                : "application/json"
+        return toFetchResponse(
+            this.toJSON(),
+            this.rawInputs.statusCode,
+            this.headers,
+            init
         );
-
-        if (this.headers) {
-            const instanceHeaders = new Headers(this.headers);
-            instanceHeaders.forEach((val, key) => {
-                headers.set(key, val);
-            });
-        }
-
-        if (init?.headers) {
-            const initHeaders = new Headers(init.headers);
-            initHeaders.forEach((val, key) => {
-                headers.set(key, val);
-            });
-        }
-
-        return new Response(body, {
-            ...init,
-            status,
-            headers,
-        });
     }
 }
 
+// Root-class errors (`new NotFoundError()` from "http-error-kit") created while a
+// global formatter is set are KitHttpError-based too: `instanceof KitHttpError` is
+// true for them, as in 1.x.
+acceptDynamicKind(KitHttpError, "http");
+
 /**
- * Type guard that checks if an unknown value is an instance of KitHttpError.
- * Uses both instanceof and structural check for resilience across different module realms.
+ * Type guard that checks if an unknown value is a KitHttpError.
+ * Works across the ES module and CommonJS builds and across copies of this package:
+ * it checks the shared brand, and falls back to the shape of errors created by 1.x.
  *
  * @param {unknown} error - The value to check.
  * @returns {boolean} True if the error is a KitHttpError, false otherwise.
@@ -306,14 +265,16 @@ export class KitHttpError extends Error {
  * }
  * ```
  */
-export const isKitHttpError = (
-    error: unknown
-): error is KitHttpError => {
+export const isKitHttpError = (error: unknown): error is KitHttpError => {
+    // A branded error (2.x, from any build or copy) is decided by its brand alone.
+    const kind = kitErrorKind(error);
+    if (kind !== undefined) {
+        return kind === "http";
+    }
+    // Unbranded: this copy's classes, or the shape of an error created by 1.x.
     return (
         error instanceof KitHttpError ||
-        (typeof error === "object" &&
-            error !== null &&
-            error instanceof Error &&
+        (error instanceof Error &&
             typeof (error as KitHttpError).getInputs === "function" &&
             typeof (error as KitHttpError).toJSON === "function" &&
             typeof (error as KitHttpError).setFormatter === "function")
@@ -342,25 +303,105 @@ export const isKitError = (
 };
 
 /**
- * Built-in formatter adhering to the RFC 7807 / RFC 9457 Problem Details standard for HTTP APIs.
- * Converts status code, message, details, and optional instance arguments into a standardized Problem Details object.
- * The `type` is the specification of the status code from the IANA HTTP Status Code Registry
- * (e.g. RFC 9110, Section 15.5.5 for `404`), or the registry itself for unregistered codes.
+ * Built-in formatter for RFC 9457 Problem Details (which obsoletes RFC 7807).
+ *
+ * - `type`: the specification of the status code in the IANA HTTP Status Code
+ *   Registry (e.g. RFC 9110, Section 15.5.5 for `404`), or the registry itself for
+ *   unregistered codes.
+ * - `title`: the status phrase ("Not Found"). RFC 9457 §3.1.3: the title is the
+ *   same for every occurrence of a problem type; for `about:blank`-style status
+ *   problems it is the HTTP reason phrase.
+ * - `detail`: the explanation of this occurrence (§3.1.4): the message, and a
+ *   string `details` after it (`"Invalid input: email must be valid"`). Left out
+ *   when the message is only the status phrase and there is no string `details`.
+ * - An object `details` becomes extension members (§3.2), except keys that would
+ *   overwrite `type`, `title`, `status`, `detail` or `instance`. Validation issues
+ *   (`details.issues`, as the zod, valibot and typebox transformers send them, or
+ *   an array `details`) become `invalidParams`.
+ * - `instance`: the first extra argument, if it is a string.
+ *
+ * For the 1.x shape (message as `title`, object `details` as `invalidParams`), use
+ * `legacyProblemDetailsFormatter` or `KitHttpErrorConfig.useProblemDetails({ legacyProblemDetails: true })`.
  *
  * @param {number} statusCode - The HTTP status code.
- * @param {string} message - A human-readable summary of the problem type.
- * @param {unknown} [details] - Detailed explanation (when string) or structured validation errors / invalid params (when object or array).
- * @param {...unknown} args - Additional arguments. If the first argument is a string, it is used as the instance URI.
- * @returns {IRfcProblemDetails} A structured RFC Problem Details object.
+ * @param {string} message - The error message: this occurrence's explanation.
+ * @param {unknown} [details] - A string adds to `detail`; an object adds extension members.
+ * @param {...unknown} args - If the first argument is a string, it is used as the instance URI.
+ * @returns {IRfcProblemDetails} A Problem Details object.
  *
  * @example
  * ```typescript
- * import { KitHttpErrorConfig, problemDetailsFormatter } from "http-error-kit";
- *
- * KitHttpErrorConfig.configureFormatter(problemDetailsFormatter);
+ * new NotFoundError("User 42 not found", { userId: "42" });
+ * // { type: "https://www.rfc-editor.org/rfc/rfc9110.html#section-15.5.5",
+ * //   title: "Not Found", status: 404, detail: "User 42 not found", userId: "42" }
  * ```
  */
 export const problemDetailsFormatter: IFormatter = (
+    statusCode: number,
+    message: string,
+    details?: unknown,
+    ...args: unknown[]
+): IRfcProblemDetails => {
+    const [firstArg] = args;
+    const title = getStatusDescription(statusCode) ?? "Unknown Error";
+
+    const problem: IRfcProblemDetails = {
+        type: getStatusReferenceUrl(statusCode),
+        title,
+        status: statusCode,
+    };
+
+    const text =
+        message === undefined || message === null ? "" : String(message);
+    const explains = text !== "" && text !== title;
+    const extra =
+        typeof details === "string" && details !== "" ? details : undefined;
+    const detail =
+        explains && extra ? `${text}: ${extra}` : explains ? text : extra;
+    if (detail !== undefined) {
+        problem.detail = detail;
+    }
+
+    if (Array.isArray(details)) {
+        problem.invalidParams = details;
+    } else if (typeof details === "object" && details !== null) {
+        for (const [key, value] of Object.entries(details)) {
+            if (
+                !PROBLEM_DETAILS_MEMBERS.has(key) &&
+                key !== "issues" &&
+                key !== "__proto__"
+            ) {
+                problem[key] = value;
+            }
+        }
+        const { issues } = details as { issues?: unknown };
+        if (Array.isArray(issues)) {
+            problem.invalidParams = issues;
+        } else if (issues !== undefined) {
+            problem.issues = issues;
+        }
+    }
+
+    if (typeof firstArg === "string") {
+        problem.instance = firstArg;
+    }
+
+    return problem;
+};
+
+/**
+ * The 1.x Problem Details formatter, kept for clients that depend on its shape:
+ * the message is the `title`, a string `details` is the `detail`, and an object
+ * `details` is `invalidParams`. RFC 9457 expects `title` to be the same for every
+ * occurrence, so prefer `problemDetailsFormatter`.
+ *
+ * @param {number} statusCode - The HTTP status code.
+ * @param {string} message - Used as the `title`.
+ * @param {unknown} [details] - A string becomes `detail`; an object or array becomes `invalidParams`.
+ * @param {...unknown} args - If the first argument is a string, it is used as the instance URI.
+ * @returns {IRfcProblemDetails} A Problem Details object in the 1.x shape.
+ */
+export const legacyProblemDetailsFormatter: IFormatter = (
     statusCode: number,
     message: string,
     details?: unknown,
@@ -420,13 +461,15 @@ export class KitHttpErrorConfig {
      */
     static configureFormatter(formatter: IFormatter): void {
         KitHttpError._configureFormatter(formatter);
-        useKitHttpErrors = true; // Switch to using KitHttpError-based errors globally
+        sharedConfig().useKitHttpErrors = true; // Switch to using KitHttpError-based errors globally
     }
 
     /**
-     * Activates RFC 7807 / RFC 9457 Problem Details formatting globally for all KitHttpError instances.
+     * Activates RFC 9457 Problem Details formatting globally for all KitHttpError instances.
      * When called, all KitHttpError instances will be formatted as Problem Details objects.
      *
+     * @param {IProblemDetailsOptions} [options] - `legacyProblemDetails: true` keeps the 1.x shape
+     * (message as `title`); see `legacyProblemDetailsFormatter`.
      * @returns {void} Does not return a value.
      *
      * @example
@@ -436,15 +479,20 @@ export class KitHttpErrorConfig {
      * KitHttpErrorConfig.useProblemDetails();
      * ```
      */
-    static useProblemDetails(): void {
-        KitHttpErrorConfig.configureFormatter(problemDetailsFormatter);
+    static useProblemDetails(options?: IProblemDetailsOptions): void {
+        KitHttpErrorConfig.configureFormatter(
+            options?.legacyProblemDetails
+                ? legacyProblemDetailsFormatter
+                : problemDetailsFormatter
+        );
     }
 
     /**
      * Alias for useProblemDetails.
+     * @param {IProblemDetailsOptions} [options] - `legacyProblemDetails: true` keeps the 1.x shape.
      */
-    static useRfcProblemDetails(): void {
-        KitHttpErrorConfig.useProblemDetails();
+    static useRfcProblemDetails(options?: IProblemDetailsOptions): void {
+        KitHttpErrorConfig.useProblemDetails(options);
     }
 
     /**
@@ -460,12 +508,12 @@ export class KitHttpErrorConfig {
      * ```
      */
     static shouldUseKitHttpErrors(): boolean {
-        return useKitHttpErrors;
+        return sharedConfig().useKitHttpErrors;
     }
 
     /**
      * Resets the global formatter function and disables KitHttpError-based errors globally.
-     * 
+     *
      * @returns {void} Does not return a value.
      *
      * @example
@@ -475,7 +523,7 @@ export class KitHttpErrorConfig {
      */
     static resetFormatter(): void {
         KitHttpError._configureFormatter(undefined);
-        useKitHttpErrors = false;
+        sharedConfig().useKitHttpErrors = false;
     }
 }
 
@@ -502,12 +550,12 @@ export class BadRequestError extends KitHttpError {
             STATUS_CODES.HTTP_CODE_400 as number,
             /* eslint-disable-next-line */
             message ??
-            /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_400).toString(),
+                /* eslint-disable-next-line */
+                String(getStatusDescription(STATUS_CODES.HTTP_CODE_400)),
             details,
             ...args
         );
-        Object.setPrototypeOf(this, BadRequestError.prototype);
+        nameError(this, "BadRequestError", BadRequestError, new.target);
     }
 }
 
@@ -534,12 +582,12 @@ export class UnauthorizedError extends KitHttpError {
             STATUS_CODES.HTTP_CODE_401 as number,
             /* eslint-disable-next-line */
             message ??
-            /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_401).toString(),
+                /* eslint-disable-next-line */
+                String(getStatusDescription(STATUS_CODES.HTTP_CODE_401)),
             details,
             ...args
         );
-        Object.setPrototypeOf(this, UnauthorizedError.prototype);
+        nameError(this, "UnauthorizedError", UnauthorizedError, new.target);
     }
 }
 /**
@@ -565,12 +613,17 @@ export class PaymentRequiredError extends KitHttpError {
             STATUS_CODES.HTTP_CODE_402 as number,
             /* eslint-disable-next-line */
             message ??
-            /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_402).toString(),
+                /* eslint-disable-next-line */
+                String(getStatusDescription(STATUS_CODES.HTTP_CODE_402)),
             details,
             ...args
         );
-        Object.setPrototypeOf(this, PaymentRequiredError.prototype);
+        nameError(
+            this,
+            "PaymentRequiredError",
+            PaymentRequiredError,
+            new.target
+        );
     }
 }
 /**
@@ -596,12 +649,12 @@ export class ForbiddenError extends KitHttpError {
             STATUS_CODES.HTTP_CODE_403 as number,
             /* eslint-disable-next-line */
             message ??
-            /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_403).toString(),
+                /* eslint-disable-next-line */
+                String(getStatusDescription(STATUS_CODES.HTTP_CODE_403)),
             details,
             ...args
         );
-        Object.setPrototypeOf(this, ForbiddenError.prototype);
+        nameError(this, "ForbiddenError", ForbiddenError, new.target);
     }
 }
 /**
@@ -627,12 +680,12 @@ export class NotFoundError extends KitHttpError {
             STATUS_CODES.HTTP_CODE_404 as number,
             /* eslint-disable-next-line */
             message ??
-            /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_404).toString(),
+                /* eslint-disable-next-line */
+                String(getStatusDescription(STATUS_CODES.HTTP_CODE_404)),
             details,
             ...args
         );
-        Object.setPrototypeOf(this, NotFoundError.prototype);
+        nameError(this, "NotFoundError", NotFoundError, new.target);
     }
 }
 /**
@@ -658,12 +711,17 @@ export class MethodNotAllowedError extends KitHttpError {
             STATUS_CODES.HTTP_CODE_405 as number,
             /* eslint-disable-next-line */
             message ??
-            /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_405).toString(),
+                /* eslint-disable-next-line */
+                String(getStatusDescription(STATUS_CODES.HTTP_CODE_405)),
             details,
             ...args
         );
-        Object.setPrototypeOf(this, MethodNotAllowedError.prototype);
+        nameError(
+            this,
+            "MethodNotAllowedError",
+            MethodNotAllowedError,
+            new.target
+        );
     }
 }
 /**
@@ -689,12 +747,12 @@ export class NotAcceptableError extends KitHttpError {
             STATUS_CODES.HTTP_CODE_406 as number,
             /* eslint-disable-next-line */
             message ??
-            /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_406).toString(),
+                /* eslint-disable-next-line */
+                String(getStatusDescription(STATUS_CODES.HTTP_CODE_406)),
             details,
             ...args
         );
-        Object.setPrototypeOf(this, NotAcceptableError.prototype);
+        nameError(this, "NotAcceptableError", NotAcceptableError, new.target);
     }
 }
 /**
@@ -720,12 +778,17 @@ export class ProxyAuthenticationRequiredError extends KitHttpError {
             STATUS_CODES.HTTP_CODE_407 as number,
             /* eslint-disable-next-line */
             message ??
-            /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_407).toString(),
+                /* eslint-disable-next-line */
+                String(getStatusDescription(STATUS_CODES.HTTP_CODE_407)),
             details,
             ...args
         );
-        Object.setPrototypeOf(this, ProxyAuthenticationRequiredError.prototype);
+        nameError(
+            this,
+            "ProxyAuthenticationRequiredError",
+            ProxyAuthenticationRequiredError,
+            new.target
+        );
     }
 }
 /**
@@ -751,12 +814,12 @@ export class RequestTimeoutError extends KitHttpError {
             STATUS_CODES.HTTP_CODE_408 as number,
             /* eslint-disable-next-line */
             message ??
-            /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_408).toString(),
+                /* eslint-disable-next-line */
+                String(getStatusDescription(STATUS_CODES.HTTP_CODE_408)),
             details,
             ...args
         );
-        Object.setPrototypeOf(this, RequestTimeoutError.prototype);
+        nameError(this, "RequestTimeoutError", RequestTimeoutError, new.target);
     }
 }
 /**
@@ -782,12 +845,12 @@ export class ConflictError extends KitHttpError {
             STATUS_CODES.HTTP_CODE_409 as number,
             /* eslint-disable-next-line */
             message ??
-            /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_409).toString(),
+                /* eslint-disable-next-line */
+                String(getStatusDescription(STATUS_CODES.HTTP_CODE_409)),
             details,
             ...args
         );
-        Object.setPrototypeOf(this, ConflictError.prototype);
+        nameError(this, "ConflictError", ConflictError, new.target);
     }
 }
 /**
@@ -813,12 +876,12 @@ export class GoneError extends KitHttpError {
             STATUS_CODES.HTTP_CODE_410 as number,
             /* eslint-disable-next-line */
             message ??
-            /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_410).toString(),
+                /* eslint-disable-next-line */
+                String(getStatusDescription(STATUS_CODES.HTTP_CODE_410)),
             details,
             ...args
         );
-        Object.setPrototypeOf(this, GoneError.prototype);
+        nameError(this, "GoneError", GoneError, new.target);
     }
 }
 /**
@@ -844,12 +907,12 @@ export class LengthRequiredError extends KitHttpError {
             STATUS_CODES.HTTP_CODE_411 as number,
             /* eslint-disable-next-line */
             message ??
-            /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_411).toString(),
+                /* eslint-disable-next-line */
+                String(getStatusDescription(STATUS_CODES.HTTP_CODE_411)),
             details,
             ...args
         );
-        Object.setPrototypeOf(this, LengthRequiredError.prototype);
+        nameError(this, "LengthRequiredError", LengthRequiredError, new.target);
     }
 }
 /**
@@ -875,27 +938,32 @@ export class PreconditionFailedError extends KitHttpError {
             STATUS_CODES.HTTP_CODE_412 as number,
             /* eslint-disable-next-line */
             message ??
-            /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_412).toString(),
+                /* eslint-disable-next-line */
+                String(getStatusDescription(STATUS_CODES.HTTP_CODE_412)),
             details,
             ...args
         );
-        Object.setPrototypeOf(this, PreconditionFailedError.prototype);
+        nameError(
+            this,
+            "PreconditionFailedError",
+            PreconditionFailedError,
+            new.target
+        );
     }
 }
 /**
- * Creates a new instance of the KitHttpError class with a status code of 413, Request Entity Too Large.
+ * Creates a new instance of the KitHttpError class with a status code of 413, Content Too Large.
  * @extends KitHttpError
  *
  * @example
  * ```typescript
- * throw new RequestTooLongError("Operation failed", { code: "RequestTooLongError" });
+ * throw new ContentTooLargeError("Operation failed", { code: "ContentTooLargeError" });
  * ```
  */
-export class RequestTooLongError extends KitHttpError {
+export class ContentTooLargeError extends KitHttpError {
     /**
-     * Creates a new instance of the RequestTooLongError class.
-     * @param {string} [message] - The error message. Defaults to "Request Entity Too Large" if not provided.
+     * Creates a new instance of the ContentTooLargeError class.
+     * @param {string} [message] - The error message. Defaults to "Content Too Large" if not provided.
      * @param {any} [details] - Additional error details.
      * @param {...any} args - Additional arguments to pass to the formatter function.
      */
@@ -906,27 +974,40 @@ export class RequestTooLongError extends KitHttpError {
             STATUS_CODES.HTTP_CODE_413 as number,
             /* eslint-disable-next-line */
             message ??
-            /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_413).toString(),
+                /* eslint-disable-next-line */
+                String(getStatusDescription(STATUS_CODES.HTTP_CODE_413)),
             details,
             ...args
         );
-        Object.setPrototypeOf(this, RequestTooLongError.prototype);
+        nameError(
+            this,
+            "ContentTooLargeError",
+            ContentTooLargeError,
+            new.target
+        );
     }
 }
+
 /**
- * Creates a new instance of the KitHttpError class with a status code of 414, Request-URI Too Long.
+ * @deprecated Renamed to ContentTooLargeError, the RFC 9110 name for 413 Content Too Large.
+ * The same class: `instanceof` and the type guards match both names.
+ */
+export const RequestTooLongError = ContentTooLargeError;
+/** @deprecated Renamed to ContentTooLargeError. */
+export type RequestTooLongError = ContentTooLargeError;
+/**
+ * Creates a new instance of the KitHttpError class with a status code of 414, URI Too Long.
  * @extends KitHttpError
  *
  * @example
  * ```typescript
- * throw new RequestUriTooLongError("Operation failed", { code: "RequestUriTooLongError" });
+ * throw new UriTooLongError("Operation failed", { code: "UriTooLongError" });
  * ```
  */
-export class RequestUriTooLongError extends KitHttpError {
+export class UriTooLongError extends KitHttpError {
     /**
-     * Creates a new instance of the RequestUriTooLongError class.
-     * @param {string} [message] - The error message. Defaults to "Request-URI Too Long" if not provided.
+     * Creates a new instance of the UriTooLongError class.
+     * @param {string} [message] - The error message. Defaults to "URI Too Long" if not provided.
      * @param {any} [details] - Additional error details.
      * @param {...any} args - Additional arguments to pass to the formatter function.
      */
@@ -937,14 +1018,22 @@ export class RequestUriTooLongError extends KitHttpError {
             STATUS_CODES.HTTP_CODE_414 as number,
             /* eslint-disable-next-line */
             message ??
-            /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_414).toString(),
+                /* eslint-disable-next-line */
+                String(getStatusDescription(STATUS_CODES.HTTP_CODE_414)),
             details,
             ...args
         );
-        Object.setPrototypeOf(this, RequestUriTooLongError.prototype);
+        nameError(this, "UriTooLongError", UriTooLongError, new.target);
     }
 }
+
+/**
+ * @deprecated Renamed to UriTooLongError, the RFC 9110 name for 414 URI Too Long.
+ * The same class: `instanceof` and the type guards match both names.
+ */
+export const RequestUriTooLongError = UriTooLongError;
+/** @deprecated Renamed to UriTooLongError. */
+export type RequestUriTooLongError = UriTooLongError;
 /**
  * Creates a new instance of the KitHttpError class with a status code of 415, Unsupported Media Type.
  * @extends KitHttpError
@@ -968,27 +1057,32 @@ export class UnsupportedMediaTypeError extends KitHttpError {
             STATUS_CODES.HTTP_CODE_415 as number,
             /* eslint-disable-next-line */
             message ??
-            /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_415).toString(),
+                /* eslint-disable-next-line */
+                String(getStatusDescription(STATUS_CODES.HTTP_CODE_415)),
             details,
             ...args
         );
-        Object.setPrototypeOf(this, UnsupportedMediaTypeError.prototype);
+        nameError(
+            this,
+            "UnsupportedMediaTypeError",
+            UnsupportedMediaTypeError,
+            new.target
+        );
     }
 }
 /**
- * Creates a new instance of the KitHttpError class with a status code of 416, Requested Range Not Satisfiable.
+ * Creates a new instance of the KitHttpError class with a status code of 416, Range Not Satisfiable.
  * @extends KitHttpError
  *
  * @example
  * ```typescript
- * throw new RequestedRangeNotSatisfiableError("Operation failed", { code: "RequestedRangeNotSatisfiableError" });
+ * throw new RangeNotSatisfiableError("Operation failed", { code: "RangeNotSatisfiableError" });
  * ```
  */
-export class RequestedRangeNotSatisfiableError extends KitHttpError {
+export class RangeNotSatisfiableError extends KitHttpError {
     /**
-     * Creates a new instance of the RequestedRangeNotSatisfiableError class.
-     * @param {string} [message] - The error message. Defaults to "Requested Range Not Satisfiable" if not provided.
+     * Creates a new instance of the RangeNotSatisfiableError class.
+     * @param {string} [message] - The error message. Defaults to "Range Not Satisfiable" if not provided.
      * @param {any} [details] - Additional error details.
      * @param {...any} args - Additional arguments to pass to the formatter function.
      */
@@ -999,17 +1093,27 @@ export class RequestedRangeNotSatisfiableError extends KitHttpError {
             STATUS_CODES.HTTP_CODE_416 as number,
             /* eslint-disable-next-line */
             message ??
-            /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_416).toString(),
+                /* eslint-disable-next-line */
+                String(getStatusDescription(STATUS_CODES.HTTP_CODE_416)),
             details,
             ...args
         );
-        Object.setPrototypeOf(
+        nameError(
             this,
-            RequestedRangeNotSatisfiableError.prototype
+            "RangeNotSatisfiableError",
+            RangeNotSatisfiableError,
+            new.target
         );
     }
 }
+
+/**
+ * @deprecated Renamed to RangeNotSatisfiableError, the RFC 9110 name for 416 Range Not Satisfiable.
+ * The same class: `instanceof` and the type guards match both names.
+ */
+export const RequestedRangeNotSatisfiableError = RangeNotSatisfiableError;
+/** @deprecated Renamed to RangeNotSatisfiableError. */
+export type RequestedRangeNotSatisfiableError = RangeNotSatisfiableError;
 /**
  * Creates a new instance of the KitHttpError class with a status code of 417, Expectation Failed.
  * @extends KitHttpError
@@ -1033,12 +1137,17 @@ export class ExpectationFailedError extends KitHttpError {
             STATUS_CODES.HTTP_CODE_417 as number,
             /* eslint-disable-next-line */
             message ??
-            /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_417).toString(),
+                /* eslint-disable-next-line */
+                String(getStatusDescription(STATUS_CODES.HTTP_CODE_417)),
             details,
             ...args
         );
-        Object.setPrototypeOf(this, ExpectationFailedError.prototype);
+        nameError(
+            this,
+            "ExpectationFailedError",
+            ExpectationFailedError,
+            new.target
+        );
     }
 }
 /**
@@ -1064,12 +1173,12 @@ export class ImATeapotError extends KitHttpError {
             STATUS_CODES.HTTP_CODE_418 as number,
             /* eslint-disable-next-line */
             message ??
-            /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_418).toString(),
+                /* eslint-disable-next-line */
+                String(getStatusDescription(STATUS_CODES.HTTP_CODE_418)),
             details,
             ...args
         );
-        Object.setPrototypeOf(this, ImATeapotError.prototype);
+        nameError(this, "ImATeapotError", ImATeapotError, new.target);
     }
 }
 /**
@@ -1095,12 +1204,17 @@ export class InsufficientSpaceOnResourceError extends KitHttpError {
             STATUS_CODES.HTTP_CODE_419 as number,
             /* eslint-disable-next-line */
             message ??
-            /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_419).toString(),
+                /* eslint-disable-next-line */
+                String(getStatusDescription(STATUS_CODES.HTTP_CODE_419)),
             details,
             ...args
         );
-        Object.setPrototypeOf(this, InsufficientSpaceOnResourceError.prototype);
+        nameError(
+            this,
+            "InsufficientSpaceOnResourceError",
+            InsufficientSpaceOnResourceError,
+            new.target
+        );
     }
 }
 /**
@@ -1126,12 +1240,12 @@ export class MethodFailureError extends KitHttpError {
             STATUS_CODES.HTTP_CODE_420 as number,
             /* eslint-disable-next-line */
             message ??
-            /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_420).toString(),
+                /* eslint-disable-next-line */
+                String(getStatusDescription(STATUS_CODES.HTTP_CODE_420)),
             details,
             ...args
         );
-        Object.setPrototypeOf(this, MethodFailureError.prototype);
+        nameError(this, "MethodFailureError", MethodFailureError, new.target);
     }
 }
 /**
@@ -1157,27 +1271,32 @@ export class MisdirectedRequestError extends KitHttpError {
             STATUS_CODES.HTTP_CODE_421 as number,
             /* eslint-disable-next-line */
             message ??
-            /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_421).toString(),
+                /* eslint-disable-next-line */
+                String(getStatusDescription(STATUS_CODES.HTTP_CODE_421)),
             details,
             ...args
         );
-        Object.setPrototypeOf(this, MisdirectedRequestError.prototype);
+        nameError(
+            this,
+            "MisdirectedRequestError",
+            MisdirectedRequestError,
+            new.target
+        );
     }
 }
 /**
- * Creates a new instance of the KitHttpError class with a status code of 422, Unprocessable Entity.
+ * Creates a new instance of the KitHttpError class with a status code of 422, Unprocessable Content.
  * @extends KitHttpError
  *
  * @example
  * ```typescript
- * throw new UnprocessableEntityError("Operation failed", { code: "UnprocessableEntityError" });
+ * throw new UnprocessableContentError("Operation failed", { code: "UnprocessableContentError" });
  * ```
  */
-export class UnprocessableEntityError extends KitHttpError {
+export class UnprocessableContentError extends KitHttpError {
     /**
-     * Creates a new instance of the UnprocessableEntityError class.
-     * @param {string} [message] - The error message. Defaults to "Unprocessable Entity" if not provided.
+     * Creates a new instance of the UnprocessableContentError class.
+     * @param {string} [message] - The error message. Defaults to "Unprocessable Content" if not provided.
      * @param {any} [details] - Additional error details.
      * @param {...any} args - Additional arguments to pass to the formatter function.
      */
@@ -1188,14 +1307,27 @@ export class UnprocessableEntityError extends KitHttpError {
             STATUS_CODES.HTTP_CODE_422 as number,
             /* eslint-disable-next-line */
             message ??
-            /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_422).toString(),
+                /* eslint-disable-next-line */
+                String(getStatusDescription(STATUS_CODES.HTTP_CODE_422)),
             details,
             ...args
         );
-        Object.setPrototypeOf(this, UnprocessableEntityError.prototype);
+        nameError(
+            this,
+            "UnprocessableContentError",
+            UnprocessableContentError,
+            new.target
+        );
     }
 }
+
+/**
+ * @deprecated Renamed to UnprocessableContentError, the RFC 9110 name for 422 Unprocessable Content.
+ * The same class: `instanceof` and the type guards match both names.
+ */
+export const UnprocessableEntityError = UnprocessableContentError;
+/** @deprecated Renamed to UnprocessableContentError. */
+export type UnprocessableEntityError = UnprocessableContentError;
 /**
  * Creates a new instance of the KitHttpError class with a status code of 423, Locked.
  * @extends KitHttpError
@@ -1219,12 +1351,12 @@ export class LockedError extends KitHttpError {
             STATUS_CODES.HTTP_CODE_423 as number,
             /* eslint-disable-next-line */
             message ??
-            /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_423).toString(),
+                /* eslint-disable-next-line */
+                String(getStatusDescription(STATUS_CODES.HTTP_CODE_423)),
             details,
             ...args
         );
-        Object.setPrototypeOf(this, LockedError.prototype);
+        nameError(this, "LockedError", LockedError, new.target);
     }
 }
 /**
@@ -1250,12 +1382,17 @@ export class FailedDependencyError extends KitHttpError {
             STATUS_CODES.HTTP_CODE_424 as number,
             /* eslint-disable-next-line */
             message ??
-            /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_424).toString(),
+                /* eslint-disable-next-line */
+                String(getStatusDescription(STATUS_CODES.HTTP_CODE_424)),
             details,
             ...args
         );
-        Object.setPrototypeOf(this, FailedDependencyError.prototype);
+        nameError(
+            this,
+            "FailedDependencyError",
+            FailedDependencyError,
+            new.target
+        );
     }
 }
 /**
@@ -1281,12 +1418,12 @@ export class TooEarlyError extends KitHttpError {
             STATUS_CODES.HTTP_CODE_425 as number,
             /* eslint-disable-next-line */
             message ??
-            /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_425).toString(),
+                /* eslint-disable-next-line */
+                String(getStatusDescription(STATUS_CODES.HTTP_CODE_425)),
             details,
             ...args
         );
-        Object.setPrototypeOf(this, TooEarlyError.prototype);
+        nameError(this, "TooEarlyError", TooEarlyError, new.target);
     }
 }
 /**
@@ -1312,12 +1449,17 @@ export class UpgradeRequiredError extends KitHttpError {
             STATUS_CODES.HTTP_CODE_426 as number,
             /* eslint-disable-next-line */
             message ??
-            /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_426).toString(),
+                /* eslint-disable-next-line */
+                String(getStatusDescription(STATUS_CODES.HTTP_CODE_426)),
             details,
             ...args
         );
-        Object.setPrototypeOf(this, UpgradeRequiredError.prototype);
+        nameError(
+            this,
+            "UpgradeRequiredError",
+            UpgradeRequiredError,
+            new.target
+        );
     }
 }
 /**
@@ -1343,12 +1485,17 @@ export class PreconditionRequiredError extends KitHttpError {
             STATUS_CODES.HTTP_CODE_428 as number,
             /* eslint-disable-next-line */
             message ??
-            /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_428).toString(),
+                /* eslint-disable-next-line */
+                String(getStatusDescription(STATUS_CODES.HTTP_CODE_428)),
             details,
             ...args
         );
-        Object.setPrototypeOf(this, PreconditionRequiredError.prototype);
+        nameError(
+            this,
+            "PreconditionRequiredError",
+            PreconditionRequiredError,
+            new.target
+        );
     }
 }
 /**
@@ -1374,12 +1521,17 @@ export class TooManyRequestsError extends KitHttpError {
             STATUS_CODES.HTTP_CODE_429 as number,
             /* eslint-disable-next-line */
             message ??
-            /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_429).toString(),
+                /* eslint-disable-next-line */
+                String(getStatusDescription(STATUS_CODES.HTTP_CODE_429)),
             details,
             ...args
         );
-        Object.setPrototypeOf(this, TooManyRequestsError.prototype);
+        nameError(
+            this,
+            "TooManyRequestsError",
+            TooManyRequestsError,
+            new.target
+        );
     }
 }
 /**
@@ -1405,12 +1557,17 @@ export class RequestHeaderFieldsTooLargeError extends KitHttpError {
             STATUS_CODES.HTTP_CODE_431 as number,
             /* eslint-disable-next-line */
             message ??
-            /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_431).toString(),
+                /* eslint-disable-next-line */
+                String(getStatusDescription(STATUS_CODES.HTTP_CODE_431)),
             details,
             ...args
         );
-        Object.setPrototypeOf(this, RequestHeaderFieldsTooLargeError.prototype);
+        nameError(
+            this,
+            "RequestHeaderFieldsTooLargeError",
+            RequestHeaderFieldsTooLargeError,
+            new.target
+        );
     }
 }
 /**
@@ -1436,12 +1593,17 @@ export class UnavailableForLegalReasonsError extends KitHttpError {
             STATUS_CODES.HTTP_CODE_451 as number,
             /* eslint-disable-next-line */
             message ??
-            /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_451).toString(),
+                /* eslint-disable-next-line */
+                String(getStatusDescription(STATUS_CODES.HTTP_CODE_451)),
             details,
             ...args
         );
-        Object.setPrototypeOf(this, UnavailableForLegalReasonsError.prototype);
+        nameError(
+            this,
+            "UnavailableForLegalReasonsError",
+            UnavailableForLegalReasonsError,
+            new.target
+        );
     }
 }
 /**
@@ -1467,12 +1629,12 @@ export class InternalServerError extends KitHttpError {
             STATUS_CODES.HTTP_CODE_500 as number,
             /* eslint-disable-next-line */
             message ??
-            /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_500).toString(),
+                /* eslint-disable-next-line */
+                String(getStatusDescription(STATUS_CODES.HTTP_CODE_500)),
             details,
             ...args
         );
-        Object.setPrototypeOf(this, InternalServerError.prototype);
+        nameError(this, "InternalServerError", InternalServerError, new.target);
     }
 }
 /**
@@ -1498,12 +1660,12 @@ export class NotImplementedError extends KitHttpError {
             STATUS_CODES.HTTP_CODE_501 as number,
             /* eslint-disable-next-line */
             message ??
-            /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_501).toString(),
+                /* eslint-disable-next-line */
+                String(getStatusDescription(STATUS_CODES.HTTP_CODE_501)),
             details,
             ...args
         );
-        Object.setPrototypeOf(this, NotImplementedError.prototype);
+        nameError(this, "NotImplementedError", NotImplementedError, new.target);
     }
 }
 /**
@@ -1529,12 +1691,12 @@ export class BadGatewayError extends KitHttpError {
             STATUS_CODES.HTTP_CODE_502 as number,
             /* eslint-disable-next-line */
             message ??
-            /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_502).toString(),
+                /* eslint-disable-next-line */
+                String(getStatusDescription(STATUS_CODES.HTTP_CODE_502)),
             details,
             ...args
         );
-        Object.setPrototypeOf(this, BadGatewayError.prototype);
+        nameError(this, "BadGatewayError", BadGatewayError, new.target);
     }
 }
 /**
@@ -1560,12 +1722,17 @@ export class ServiceUnavailableError extends KitHttpError {
             STATUS_CODES.HTTP_CODE_503 as number,
             /* eslint-disable-next-line */
             message ??
-            /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_503).toString(),
+                /* eslint-disable-next-line */
+                String(getStatusDescription(STATUS_CODES.HTTP_CODE_503)),
             details,
             ...args
         );
-        Object.setPrototypeOf(this, ServiceUnavailableError.prototype);
+        nameError(
+            this,
+            "ServiceUnavailableError",
+            ServiceUnavailableError,
+            new.target
+        );
     }
 }
 /**
@@ -1591,12 +1758,12 @@ export class GatewayTimeoutError extends KitHttpError {
             STATUS_CODES.HTTP_CODE_504 as number,
             /* eslint-disable-next-line */
             message ??
-            /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_504).toString(),
+                /* eslint-disable-next-line */
+                String(getStatusDescription(STATUS_CODES.HTTP_CODE_504)),
             details,
             ...args
         );
-        Object.setPrototypeOf(this, GatewayTimeoutError.prototype);
+        nameError(this, "GatewayTimeoutError", GatewayTimeoutError, new.target);
     }
 }
 /**
@@ -1622,12 +1789,17 @@ export class HttpVersionNotSupportedError extends KitHttpError {
             STATUS_CODES.HTTP_CODE_505 as number,
             /* eslint-disable-next-line */
             message ??
-            /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_505).toString(),
+                /* eslint-disable-next-line */
+                String(getStatusDescription(STATUS_CODES.HTTP_CODE_505)),
             details,
             ...args
         );
-        Object.setPrototypeOf(this, HttpVersionNotSupportedError.prototype);
+        nameError(
+            this,
+            "HttpVersionNotSupportedError",
+            HttpVersionNotSupportedError,
+            new.target
+        );
     }
 }
 /**
@@ -1653,12 +1825,17 @@ export class VariantAlsoNegotiatesError extends KitHttpError {
             STATUS_CODES.HTTP_CODE_506 as number,
             /* eslint-disable-next-line */
             message ??
-            /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_506).toString(),
+                /* eslint-disable-next-line */
+                String(getStatusDescription(STATUS_CODES.HTTP_CODE_506)),
             details,
             ...args
         );
-        Object.setPrototypeOf(this, VariantAlsoNegotiatesError.prototype);
+        nameError(
+            this,
+            "VariantAlsoNegotiatesError",
+            VariantAlsoNegotiatesError,
+            new.target
+        );
     }
 }
 /**
@@ -1684,12 +1861,17 @@ export class InsufficientStorageError extends KitHttpError {
             STATUS_CODES.HTTP_CODE_507 as number,
             /* eslint-disable-next-line */
             message ??
-            /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_507).toString(),
+                /* eslint-disable-next-line */
+                String(getStatusDescription(STATUS_CODES.HTTP_CODE_507)),
             details,
             ...args
         );
-        Object.setPrototypeOf(this, InsufficientStorageError.prototype);
+        nameError(
+            this,
+            "InsufficientStorageError",
+            InsufficientStorageError,
+            new.target
+        );
     }
 }
 /**
@@ -1715,12 +1897,12 @@ export class LoopDetectedError extends KitHttpError {
             STATUS_CODES.HTTP_CODE_508 as number,
             /* eslint-disable-next-line */
             message ??
-            /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_508).toString(),
+                /* eslint-disable-next-line */
+                String(getStatusDescription(STATUS_CODES.HTTP_CODE_508)),
             details,
             ...args
         );
-        Object.setPrototypeOf(this, LoopDetectedError.prototype);
+        nameError(this, "LoopDetectedError", LoopDetectedError, new.target);
     }
 }
 /**
@@ -1746,12 +1928,12 @@ export class NotExtendedError extends KitHttpError {
             STATUS_CODES.HTTP_CODE_510 as number,
             /* eslint-disable-next-line */
             message ??
-            /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_510).toString(),
+                /* eslint-disable-next-line */
+                String(getStatusDescription(STATUS_CODES.HTTP_CODE_510)),
             details,
             ...args
         );
-        Object.setPrototypeOf(this, NotExtendedError.prototype);
+        nameError(this, "NotExtendedError", NotExtendedError, new.target);
     }
 }
 /**
@@ -1777,14 +1959,16 @@ export class NetworkAuthenticationRequiredError extends KitHttpError {
             STATUS_CODES.HTTP_CODE_511 as number,
             /* eslint-disable-next-line */
             message ??
-            /* eslint-disable-next-line */
-            getStatusDescription(STATUS_CODES.HTTP_CODE_511).toString(),
+                /* eslint-disable-next-line */
+                String(getStatusDescription(STATUS_CODES.HTTP_CODE_511)),
             details,
             ...args
         );
-        Object.setPrototypeOf(
+        nameError(
             this,
-            NetworkAuthenticationRequiredError.prototype
+            "NetworkAuthenticationRequiredError",
+            NetworkAuthenticationRequiredError,
+            new.target
         );
     }
 }

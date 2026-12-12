@@ -1,6 +1,6 @@
 {
     "name": "http-error-kit",
-    "version": "1.7.0",
+    "version": "2.0.0",
     "description": "TypeScript-first HTTP error classes (NotFoundError, BadRequestError, etc.) with customizable formatters and structured JSON responses for Express, Fastify, Hono, and Next.js.",
     "main": "dist/index.js",
     "module": "dist/esm/index.js",
@@ -51,8 +51,8 @@
     "sideEffects": false,
     "scripts": {
         "test": "jest --config jest.config.ts",
-        "build": "tsc --build && npm run build:esm",
-        "build:esm": "esbuild src/index.ts src/general.error.ts src/http.error.ts --bundle --splitting --format=esm --platform=neutral --target=es2018 --outdir=dist/esm --external:http-response-status-code && tsc -p tsconfig.esm.json && node -e \"require('fs').writeFileSync('dist/esm/package.json', JSON.stringify({type:'module'},null,2)+'\\n')\"",
+        "build": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\" && tsc --build && npm run build:esm",
+        "build:esm": "esbuild src/index.ts src/general.error.ts src/http.error.ts --bundle --splitting --format=esm --platform=neutral --target=es2018 --outdir=dist/esm --external:http-response-status-code && tsc -p tsconfig.esm.json && node scripts/fix-esm-types.cjs && node -e \"require('fs').writeFileSync('dist/esm/package.json', JSON.stringify({type:'module'},null,2)+'\\n')\"",
         "coverage": "jest --coverage --config jest.config.ts",
         "lint": "eslint src/",
         "prepublishOnly": "npm run test && npm run build"
@@ -102,7 +102,7 @@
     },
     "homepage": "https://github.com/Skillnter/http-error-kit#readme",
     "dependencies": {
-        "http-response-status-code": "^1.12.0"
+        "http-response-status-code": "^2.0.0"
     },
     "devDependencies": {
         "@types/jest": "^29.5.14",
