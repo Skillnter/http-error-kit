@@ -5,11 +5,11 @@
  * @internal
  */
 export const isProblemDetailsBody = (body: unknown): boolean =>
-    typeof body === "object" &&
-    body !== null &&
-    "type" in body &&
-    "title" in body &&
-    "status" in body;
+  typeof body === "object" &&
+  body !== null &&
+  "type" in body &&
+  "title" in body &&
+  "status" in body;
 
 /**
  * Builds a Fetch API `Response` for an error body: JSON, with the Problem Details
@@ -24,35 +24,35 @@ export const isProblemDetailsBody = (body: unknown): boolean =>
  * @internal
  */
 export const toFetchResponse = (
-    body: unknown,
-    status: number,
-    errorHeaders: Record<string, string> | undefined,
-    init?: ResponseInit
+  body: unknown,
+  status: number,
+  errorHeaders: Record<string, string> | undefined,
+  init?: ResponseInit,
 ): Response => {
-    if (typeof Response === "undefined") {
-        throw new ReferenceError(
-            "Response is not defined in this environment. Ensure global fetch/Response is available (Node.js 18+ or a polyfill)."
-        );
-    }
-
-    const headers = new Headers();
-    headers.set(
-        "Content-Type",
-        isProblemDetailsBody(body)
-            ? "application/problem+json"
-            : "application/json"
+  if (typeof Response === "undefined") {
+    throw new ReferenceError(
+      "Response is not defined in this environment. Ensure global fetch/Response is available (Node.js 18+ or a polyfill).",
     );
-    for (const extra of [errorHeaders, init?.headers]) {
-        if (extra) {
-            new Headers(extra).forEach((value, key) => {
-                headers.set(key, value);
-            });
-        }
-    }
+  }
 
-    return new Response(JSON.stringify(body), {
-        ...init,
-        status,
-        headers,
-    });
+  const headers = new Headers();
+  headers.set(
+    "Content-Type",
+    isProblemDetailsBody(body)
+      ? "application/problem+json"
+      : "application/json",
+  );
+  for (const extra of [errorHeaders, init?.headers]) {
+    if (extra) {
+      new Headers(extra).forEach((value, key) => {
+        headers.set(key, value);
+      });
+    }
+  }
+
+  return new Response(JSON.stringify(body), {
+    ...init,
+    status,
+    headers,
+  });
 };

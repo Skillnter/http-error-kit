@@ -1,7 +1,7 @@
 import { getStatusClass, isClientError } from "http-response-status-code";
 import {
-    FORBIDDEN_HEADER_VALUE,
-    HEADER_NAME,
+  FORBIDDEN_HEADER_VALUE,
+  HEADER_NAME,
 } from "../constants/header-syntax.constant";
 
 /**
@@ -12,7 +12,7 @@ import {
  * @returns {boolean} True for an integer from 100 to 599.
  */
 export const isStatusCode = (value: unknown): value is number =>
-    typeof value === "number" && getStatusClass(value) !== undefined;
+  typeof value === "number" && getStatusClass(value) !== undefined;
 
 /**
  * Whether a value is a 4xx status code number.
@@ -20,7 +20,7 @@ export const isStatusCode = (value: unknown): value is number =>
  * @returns {boolean} True for an integer from 400 to 499.
  */
 export const isClientStatusCode = (value: unknown): value is number =>
-    typeof value === "number" && isClientError(value);
+  typeof value === "number" && isClientError(value);
 
 /**
  * The entries of a headers object that can be sent: a valid header name and a
@@ -31,17 +31,17 @@ export const isClientStatusCode = (value: unknown): value is number =>
  * @returns {Record<string, string>} The headers that can be sent.
  */
 export const stringHeaders = (value: unknown): Record<string, string> => {
-    const headers: Record<string, string> = {};
-    if (typeof value === "object" && value !== null && !Array.isArray(value)) {
-        for (const [name, header] of Object.entries(value)) {
-            if (
-                typeof header === "string" &&
-                HEADER_NAME.test(name) &&
-                !FORBIDDEN_HEADER_VALUE.test(header)
-            ) {
-                headers[name] = header;
-            }
-        }
+  const headers: Record<string, string> = {};
+  if (typeof value === "object" && value !== null && !Array.isArray(value)) {
+    for (const [name, header] of Object.entries(value)) {
+      if (
+        typeof header === "string" &&
+        HEADER_NAME.test(name) &&
+        !FORBIDDEN_HEADER_VALUE.test(header)
+      ) {
+        headers[name] = header;
+      }
     }
-    return headers;
+  }
+  return headers;
 };

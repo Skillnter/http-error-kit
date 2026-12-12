@@ -24,15 +24,15 @@ let brandInstalled = false;
  * @returns {void} Does not return a value.
  */
 const installBrand = (): void => {
-    if (!brandInstalled) {
-        brandInstalled = true;
-        Object.defineProperty(KitDynamicError.prototype, KIT_ERROR_BRAND, {
-            configurable: true,
-            get(this: object): KitErrorKind | undefined {
-                return dynamicErrorKinds.get(this);
-            },
-        });
-    }
+  if (!brandInstalled) {
+    brandInstalled = true;
+    Object.defineProperty(KitDynamicError.prototype, KIT_ERROR_BRAND, {
+      configurable: true,
+      get(this: object): KitErrorKind | undefined {
+        return dynamicErrorKinds.get(this);
+      },
+    });
+  }
 };
 
 /**
@@ -56,181 +56,171 @@ const installBrand = (): void => {
  * KitGeneralError to construct errors by status code.
  */
 export class KitDynamicError extends Error implements IKitError {
-    /**
-     * Allows for dynamic assignment of arbitrary properties (a formatter's output).
-     * @type {unknown}
-     */
-    [key: string]: unknown;
+  /**
+   * Allows for dynamic assignment of arbitrary properties (a formatter's output).
+   * @type {unknown}
+   */
+  [key: string]: unknown;
 
-    /**
-     * The HTTP status code associated with the error.
-     * @type {number}
-     */
-    statusCode!: number;
+  /**
+   * The HTTP status code associated with the error.
+   * @type {number}
+   */
+  statusCode!: number;
 
-    /**
-     * A human-readable error message.
-     * @type {string}
-     */
-    message!: string;
+  /**
+   * A human-readable error message.
+   * @type {string}
+   */
+  message!: string;
 
-    /**
-     * Additional details about the error, if any.
-     * @type {*}
-     */
-    details?: unknown;
+  /**
+   * Additional details about the error, if any.
+   * @type {*}
+   */
+  details?: unknown;
 
-    /**
-     * HTTP response headers associated with this error (e.g. WWW-Authenticate, Retry-After).
-     * @type {Record<string, string> | undefined}
-     */
-    headers?: Record<string, string>;
+  /**
+   * HTTP response headers associated with this error (e.g. WWW-Authenticate, Retry-After).
+   * @type {Record<string, string> | undefined}
+   */
+  headers?: Record<string, string>;
 
-    /**
-     * Formatter set with `setFormatter()`, which overrides the global one.
-     * @private
-     */
-    private instanceFormatter?: IFormatter;
+  /**
+   * Formatter set with `setFormatter()`, which overrides the global one.
+   * @private
+   */
+  private instanceFormatter?: IFormatter;
 
-    /**
-     * The raw input data associated with this instance.
-     * @private
-     */
-    private rawInputs: IRawInput;
+  /**
+   * The raw input data associated with this instance.
+   * @private
+   */
+  private rawInputs: IRawInput;
 
-    /**
-     * @param {number} statusCode - The HTTP status code.
-     * @param {string} name - The class name, for `name` and stack traces.
-     * @param {string} [message] - The message. Defaults to the status phrase.
-     * @param {unknown} [details] - Additional error details.
-     * @param {unknown[]} args - Additional arguments for the formatter.
-     */
-    constructor(
-        statusCode: number,
-        name: string,
-        message: string | undefined,
-        details: unknown,
-        args: unknown[]
-    ) {
-        const text =
-            message === undefined || message === null
-                ? String(getStatusDescription(statusCode))
-                : String(message);
-        super(text);
-        installBrand();
-        Object.setPrototypeOf(this, new.target.prototype);
-        const config = sharedConfig();
-        const kind: KitErrorKind = config.useKitHttpErrors ? "http" : "general";
-        dynamicErrorKinds.set(this, kind);
-        if (kind === "http") {
-            this.rawInputs = { statusCode, message: text, details, args };
-            applyHttpInputs(
-                this,
-                config.formatter,
-                statusCode,
-                text,
-                details,
-                args
-            );
-        } else {
-            // KitGeneralError takes no formatter arguments.
-            this.rawInputs = { statusCode, message: text, details, args: [] };
-            this.statusCode = statusCode;
-            this.message = text;
-            this.details = details;
-        }
-        // A root class extends KitDynamicError directly; a subclass you write of
-        // a root class is named after itself.
-        const ownClass =
-            Object.getPrototypeOf(new.target) === KitDynamicError
-                ? new.target
-                : KitDynamicError;
-        nameError(this, name, ownClass, new.target);
+  /**
+   * @param {number} statusCode - The HTTP status code.
+   * @param {string} name - The class name, for `name` and stack traces.
+   * @param {string} [message] - The message. Defaults to the status phrase.
+   * @param {unknown} [details] - Additional error details.
+   * @param {unknown[]} args - Additional arguments for the formatter.
+   */
+  constructor(
+    statusCode: number,
+    name: string,
+    message: string | undefined,
+    details: unknown,
+    args: unknown[],
+  ) {
+    const text =
+      message === undefined || message === null
+        ? String(getStatusDescription(statusCode))
+        : String(message);
+    super(text);
+    installBrand();
+    Object.setPrototypeOf(this, new.target.prototype);
+    const config = sharedConfig();
+    const kind: KitErrorKind = config.useKitHttpErrors ? "http" : "general";
+    dynamicErrorKinds.set(this, kind);
+    if (kind === "http") {
+      this.rawInputs = { statusCode, message: text, details, args };
+      applyHttpInputs(this, config.formatter, statusCode, text, details, args);
+    } else {
+      // KitGeneralError takes no formatter arguments.
+      this.rawInputs = { statusCode, message: text, details, args: [] };
+      this.statusCode = statusCode;
+      this.message = text;
+      this.details = details;
     }
+    // A root class extends KitDynamicError directly; a subclass you write of
+    // a root class is named after itself.
+    const ownClass =
+      Object.getPrototypeOf(new.target) === KitDynamicError
+        ? new.target
+        : KitDynamicError;
+    nameError(this, name, ownClass, new.target);
+  }
 
-    /**
-     * Returns the raw input data associated with this instance.
-     * @returns {IRawInput} The raw input data associated with this instance.
-     */
-    getInputs(): IRawInput {
-        return this.rawInputs;
-    }
+  /**
+   * Returns the raw input data associated with this instance.
+   * @returns {IRawInput} The raw input data associated with this instance.
+   */
+  getInputs(): IRawInput {
+    return this.rawInputs;
+  }
 
-    /**
-     * Sets a formatter for this error only, overriding the global one.
-     * @param {IFormatter} formatter - The formatter.
-     * @returns {this} The current instance for method chaining.
-     */
-    setFormatter(formatter: IFormatter): this {
-        this.instanceFormatter = formatter;
-        const { statusCode, message, details, args } = this.rawInputs;
-        applyHttpInputs(this, formatter, statusCode, message, details, args);
-        return this;
-    }
+  /**
+   * Sets a formatter for this error only, overriding the global one.
+   * @param {IFormatter} formatter - The formatter.
+   * @returns {this} The current instance for method chaining.
+   */
+  setFormatter(formatter: IFormatter): this {
+    this.instanceFormatter = formatter;
+    const { statusCode, message, details, args } = this.rawInputs;
+    applyHttpInputs(this, formatter, statusCode, message, details, args);
+    return this;
+  }
 
-    /**
-     * The response body. A general-kind error ignores global formatters, like
-     * KitGeneralError; an http-kind error uses its own formatter, then the global
-     * one, like KitHttpError.
-     * @returns {unknown} A JSON-compatible representation of this error.
-     */
-    toJSON(): unknown {
-        const { statusCode, message, details, args } = this.rawInputs;
-        if (
-            dynamicErrorKinds.get(this) === "general" &&
-            !this.instanceFormatter
-        ) {
-            // As KitGeneralError: the instance's own fields.
-            return {
-                statusCode: this.statusCode,
-                message: this.message,
-                details: this.details,
-            };
-        }
-        // As KitHttpError: its own formatter, then the global one, then the inputs.
-        const formatter = this.instanceFormatter ?? sharedConfig().formatter;
-        if (formatter) {
-            return formatter(statusCode, message, details, ...args);
-        }
-        return { statusCode, message, details };
+  /**
+   * The response body. A general-kind error ignores global formatters, like
+   * KitGeneralError; an http-kind error uses its own formatter, then the global
+   * one, like KitHttpError.
+   * @returns {unknown} A JSON-compatible representation of this error.
+   */
+  toJSON(): unknown {
+    const { statusCode, message, details, args } = this.rawInputs;
+    if (dynamicErrorKinds.get(this) === "general" && !this.instanceFormatter) {
+      // As KitGeneralError: the instance's own fields.
+      return {
+        statusCode: this.statusCode,
+        message: this.message,
+        details: this.details,
+      };
     }
+    // As KitHttpError: its own formatter, then the global one, then the inputs.
+    const formatter = this.instanceFormatter ?? sharedConfig().formatter;
+    if (formatter) {
+      return formatter(statusCode, message, details, ...args);
+    }
+    return { statusCode, message, details };
+  }
 
-    /**
-     * Sets a response header for this error instance.
-     * @param {string} name - The header field name.
-     * @param {string} value - The header field value.
-     * @returns {this} The current instance for method chaining.
-     */
-    setHeader(name: string, value: string): this {
-        return this.setHeaders({ [name]: value });
-    }
+  /**
+   * Sets a response header for this error instance.
+   * @param {string} name - The header field name.
+   * @param {string} value - The header field value.
+   * @returns {this} The current instance for method chaining.
+   */
+  setHeader(name: string, value: string): this {
+    return this.setHeaders({ [name]: value });
+  }
 
-    /**
-     * Sets multiple response headers for this error instance.
-     * @param {Record<string, string>} headers - Header names and values.
-     * @returns {this} The current instance for method chaining.
-     */
-    setHeaders(headers: Record<string, string>): this {
-        if (!this.headers) {
-            this.headers = {};
-        }
-        Object.assign(this.headers, headers);
-        return this;
+  /**
+   * Sets multiple response headers for this error instance.
+   * @param {Record<string, string>} headers - Header names and values.
+   * @returns {this} The current instance for method chaining.
+   */
+  setHeaders(headers: Record<string, string>): this {
+    if (!this.headers) {
+      this.headers = {};
     }
+    Object.assign(this.headers, headers);
+    return this;
+  }
 
-    /**
-     * Converts this error into a Fetch API `Response`: the `toJSON()` body, the
-     * status code, the error's headers, and `application/problem+json` when the
-     * body is Problem Details.
-     * @param {ResponseInit} [init] - Optional ResponseInit configuration to supplement the response.
-     * @returns {Response} The response.
-     */
-    toResponse(init?: ResponseInit): Response {
-        return toFetchResponse(
-            this.toJSON(),
-            this.rawInputs.statusCode,
-            this.headers,
-            init
-        );
-    }
+  /**
+   * Converts this error into a Fetch API `Response`: the `toJSON()` body, the
+   * status code, the error's headers, and `application/problem+json` when the
+   * body is Problem Details.
+   * @param {ResponseInit} [init] - Optional ResponseInit configuration to supplement the response.
+   * @returns {Response} The response.
+   */
+  toResponse(init?: ResponseInit): Response {
+    return toFetchResponse(
+      this.toJSON(),
+      this.rawInputs.statusCode,
+      this.headers,
+      init,
+    );
+  }
 }

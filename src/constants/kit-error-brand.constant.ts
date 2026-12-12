@@ -6,5 +6,5 @@
  * @internal
  */
 export const KIT_ERROR_BRAND: unique symbol = Symbol.for(
-    "http-error-kit.error"
+  "http-error-kit.error",
 );

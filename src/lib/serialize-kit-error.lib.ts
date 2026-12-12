@@ -1,6 +1,6 @@
 import {
-    INTERNAL_SERVER_ERROR,
-    getStatusDescription,
+  INTERNAL_SERVER_ERROR,
+  getStatusDescription,
 } from "http-response-status-code";
 import { KitHttpError, isKitError } from "../http.error";
 import { ISerializeKitErrorOptions } from "../interfaces/serialize-kit-error-options.interface";
@@ -8,9 +8,9 @@ import { ISerializedKitError } from "../interfaces/serialized-kit-error.interfac
 import { ISerializableError } from "../interfaces/serializable-error.interface";
 import { isProblemDetailsBody } from "../utils/fetch-response.util";
 import {
-    isClientStatusCode,
-    isStatusCode,
-    stringHeaders,
+  isClientStatusCode,
+  isStatusCode,
+  stringHeaders,
 } from "../utils/serialize.util";
 
 /**
@@ -23,27 +23,27 @@ import {
  * @returns {ISerializedKitError} The response.
  */
 const fromKitError = (
-    error: ISerializableError,
-    extraHeaders: Record<string, string> = {}
+  error: ISerializableError,
+  extraHeaders: Record<string, string> = {},
 ): ISerializedKitError => {
-    const inputStatus =
-        typeof error.getInputs === "function"
-            ? error.getInputs().statusCode
-            : undefined;
-    const status = isStatusCode(error.statusCode)
-        ? error.statusCode
-        : isStatusCode(inputStatus)
-          ? inputStatus
-          : INTERNAL_SERVER_ERROR;
-    const body = error.toJSON();
-    return {
-        status,
-        headers: { ...extraHeaders, ...stringHeaders(error.headers) },
-        contentType: isProblemDetailsBody(body)
-            ? "application/problem+json"
-            : "application/json",
-        body,
-    };
+  const inputStatus =
+    typeof error.getInputs === "function"
+      ? error.getInputs().statusCode
+      : undefined;
+  const status = isStatusCode(error.statusCode)
+    ? error.statusCode
+    : isStatusCode(inputStatus)
+      ? inputStatus
+      : INTERNAL_SERVER_ERROR;
+  const body = error.toJSON();
+  return {
+    status,
+    headers: { ...extraHeaders, ...stringHeaders(error.headers) },
+    contentType: isProblemDetailsBody(body)
+      ? "application/problem+json"
+      : "application/json",
+    body,
+  };
 };
 
 /**
@@ -52,12 +52,12 @@ const fromKitError = (
  * @returns {ISerializedKitError} The response.
  */
 const internalServerError = (): ISerializedKitError =>
-    fromKitError(
-        new KitHttpError(
-            INTERNAL_SERVER_ERROR,
-            String(getStatusDescription(INTERNAL_SERVER_ERROR))
-        )
-    );
+  fromKitError(
+    new KitHttpError(
+      INTERNAL_SERVER_ERROR,
+      String(getStatusDescription(INTERNAL_SERVER_ERROR)),
+    ),
+  );
 
 /**
  * Builds the response for a thrown value that isn't a kit error: an `Error`
@@ -66,33 +66,33 @@ const internalServerError = (): ISerializedKitError =>
  * @returns {ISerializedKitError} The response.
  */
 const fromUnknownError = (error: unknown): ISerializedKitError => {
-    if (error instanceof Error) {
-        const { status, statusCode, expose, headers } = error as Error & {
-            status?: unknown;
-            statusCode?: unknown;
-            expose?: unknown;
-            headers?: unknown;
-        };
-        const clientStatus = isClientStatusCode(status)
-            ? status
-            : isClientStatusCode(statusCode)
-              ? statusCode
-              : undefined;
-        if (clientStatus !== undefined) {
-            const exposed =
-                expose === true &&
-                typeof error.message === "string" &&
-                error.message !== "";
-            const message = exposed
-                ? error.message
-                : (getStatusDescription(clientStatus) ?? "Client Error");
-            return fromKitError(
-                new KitHttpError(clientStatus, message),
-                stringHeaders(headers)
-            );
-        }
+  if (error instanceof Error) {
+    const { status, statusCode, expose, headers } = error as Error & {
+      status?: unknown;
+      statusCode?: unknown;
+      expose?: unknown;
+      headers?: unknown;
+    };
+    const clientStatus = isClientStatusCode(status)
+      ? status
+      : isClientStatusCode(statusCode)
+        ? statusCode
+        : undefined;
+    if (clientStatus !== undefined) {
+      const exposed =
+        expose === true &&
+        typeof error.message === "string" &&
+        error.message !== "";
+      const message = exposed
+        ? error.message
+        : (getStatusDescription(clientStatus) ?? "Client Error");
+      return fromKitError(
+        new KitHttpError(clientStatus, message),
+        stringHeaders(headers),
+      );
     }
-    return internalServerError();
+  }
+  return internalServerError();
 };
 
 /**
@@ -129,8 +129,8 @@ const fromUnknownError = (error: unknown): ISerializedKitError => {
  * ```
  */
 export function serializeKitError(
-    error: unknown,
-    options: ISerializeKitErrorOptions & { handleUnknownErrors: true }
+  error: unknown,
+  options: ISerializeKitErrorOptions & { handleUnknownErrors: true },
 ): ISerializedKitError;
 
 /**
@@ -153,8 +153,8 @@ export function serializeKitError(
  * ```
  */
 export function serializeKitError(
-    error: unknown,
-    options?: ISerializeKitErrorOptions
+  error: unknown,
+  options?: ISerializeKitErrorOptions,
 ): ISerializedKitError | undefined;
 
 /**
@@ -166,19 +166,19 @@ export function serializeKitError(
  * @returns {ISerializedKitError | undefined} The response, or `undefined`.
  */
 export function serializeKitError(
-    error: unknown,
-    options?: ISerializeKitErrorOptions
+  error: unknown,
+  options?: ISerializeKitErrorOptions,
 ): ISerializedKitError | undefined {
-    const handleUnknownErrors = Boolean(options?.handleUnknownErrors);
-    try {
-        if (isKitError(error) && typeof error.toJSON === "function") {
-            return fromKitError(error);
-        }
-        return handleUnknownErrors ? fromUnknownError(error) : undefined;
-    } catch (failure) {
-        if (!handleUnknownErrors) {
-            throw failure;
-        }
-        return internalServerError();
+  const handleUnknownErrors = Boolean(options?.handleUnknownErrors);
+  try {
+    if (isKitError(error) && typeof error.toJSON === "function") {
+      return fromKitError(error);
     }
+    return handleUnknownErrors ? fromUnknownError(error) : undefined;
+  } catch (failure) {
+    if (!handleUnknownErrors) {
+      throw failure;
+    }
+    return internalServerError();
+  }
 }

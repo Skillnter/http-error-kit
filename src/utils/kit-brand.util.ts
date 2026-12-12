@@ -10,11 +10,11 @@ import { ClassConstructor } from "../types/class-constructor.type";
  * @internal
  */
 export const kitErrorKind = (value: unknown): KitErrorKind | undefined => {
-    if (typeof value !== "object" || value === null) {
-        return undefined;
-    }
-    const kind = (value as { [KIT_ERROR_BRAND]?: unknown })[KIT_ERROR_BRAND];
-    return kind === "http" || kind === "general" ? kind : undefined;
+  if (typeof value !== "object" || value === null) {
+    return undefined;
+  }
+  const kind = (value as { [KIT_ERROR_BRAND]?: unknown })[KIT_ERROR_BRAND];
+  return kind === "http" || kind === "general" ? kind : undefined;
 };
 
 /**
@@ -35,8 +35,8 @@ export const dynamicErrorKinds = new WeakMap<object, KitErrorKind>();
  * @internal
  */
 export const ordinaryInstanceOf = (
-    value: unknown,
-    constructor: ClassConstructor
+  value: unknown,
+  constructor: ClassConstructor,
 ): boolean => Function.prototype[Symbol.hasInstance].call(constructor, value);
 
 /**
@@ -50,19 +50,19 @@ export const ordinaryInstanceOf = (
  * @internal
  */
 export const acceptDynamicKind = (
-    base: ClassConstructor,
-    kind: KitErrorKind
+  base: ClassConstructor,
+  kind: KitErrorKind,
 ): void => {
-    Object.defineProperty(base, Symbol.hasInstance, {
-        configurable: true,
-        value: function (this: ClassConstructor, value: unknown): boolean {
-            return (
-                ordinaryInstanceOf(value, this) ||
-                (this === base &&
-                    typeof value === "object" &&
-                    value !== null &&
-                    dynamicErrorKinds.get(value) === kind)
-            );
-        },
-    });
+  Object.defineProperty(base, Symbol.hasInstance, {
+    configurable: true,
+    value: function (this: ClassConstructor, value: unknown): boolean {
+      return (
+        ordinaryInstanceOf(value, this) ||
+        (this === base &&
+          typeof value === "object" &&
+          value !== null &&
+          dynamicErrorKinds.get(value) === kind)
+      );
+    },
+  });
 };

@@ -1,13 +1,13 @@
 import {
-    CODES as STATUS_CODES,
-    getStatusDescription,
-    getStatusReferenceUrl,
+  CODES as STATUS_CODES,
+  getStatusDescription,
+  getStatusReferenceUrl,
 } from "http-response-status-code";
 import { IFormatter } from "./types/formatter.type";
 import { IRawInput } from "./interfaces/input.interface";
 import {
-    IRfcProblemDetails,
-    IProblemDetails,
+  IRfcProblemDetails,
+  IProblemDetails,
 } from "./interfaces/rfc.interface";
 import { IProblemDetailsOptions } from "./interfaces/problem-details-options.interface";
 import { KitGeneralError, isKitGeneralError } from "./general.error";
@@ -20,10 +20,10 @@ import { sharedConfig } from "./utils/shared-config.util";
 import { toFetchResponse } from "./utils/fetch-response.util";
 
 export {
-    IRfcProblemDetails,
-    IProblemDetails,
-    IProblemDetailsOptions,
-    isKitGeneralError,
+  IRfcProblemDetails,
+  IProblemDetails,
+  IProblemDetailsOptions,
+  isKitGeneralError,
 };
 
 /**
@@ -36,211 +36,211 @@ export {
  * ```
  */
 export class KitHttpError extends Error {
-    /**
-     * Allows for dynamic assignment of arbitrary properties.
-     * @type {unknown}
-     */
-    [key: string]: unknown;
+  /**
+   * Allows for dynamic assignment of arbitrary properties.
+   * @type {unknown}
+   */
+  [key: string]: unknown;
 
-    /**
-     * The HTTP status code associated with the error. Always set, also when a
-     * formatter is active.
-     * @type {number}
-     */
-    statusCode!: number;
+  /**
+   * The HTTP status code associated with the error. Always set, also when a
+   * formatter is active.
+   * @type {number}
+   */
+  statusCode!: number;
 
-    /**
-     * A human-readable error message.
-     * @type {string}
-     */
-    message!: string;
+  /**
+   * A human-readable error message.
+   * @type {string}
+   */
+  message!: string;
 
-    /**
-     * Additional details about the error, if any.
-     * @type {*}
-     */
-    details?: unknown;
+  /**
+   * Additional details about the error, if any.
+   * @type {*}
+   */
+  details?: unknown;
 
-    /**
-     * HTTP response headers associated with this error (e.g. WWW-Authenticate, Retry-After).
-     * @type {Record<string, string> | undefined}
-     */
-    headers?: Record<string, string>;
+  /**
+   * HTTP response headers associated with this error (e.g. WWW-Authenticate, Retry-After).
+   * @type {Record<string, string> | undefined}
+   */
+  headers?: Record<string, string>;
 
-    /**
-     * An instance-specific formatter function to override the global formatter.
-     * @private
-     * @type {(statusCode: number, message: string, details?: unknown, ...args: unknown[]) => unknown}
-     */
-    private instanceFormatter?: IFormatter;
+  /**
+   * An instance-specific formatter function to override the global formatter.
+   * @private
+   * @type {(statusCode: number, message: string, details?: unknown, ...args: unknown[]) => unknown}
+   */
+  private instanceFormatter?: IFormatter;
 
-    /**
-     * The raw input data associated with this instance.
-     * @private
-     * @type {IRawInput}
-     */
-    private rawInputs: IRawInput;
+  /**
+   * The raw input data associated with this instance.
+   * @private
+   * @type {IRawInput}
+   */
+  private rawInputs: IRawInput;
 
-    /**
-     * Brand shared by every build and copy of http-error-kit, so `isKitHttpError()`
-     * recognises this error even where `instanceof KitHttpError` fails (an error
-     * created by the ES module build and checked by the CommonJS build, or the reverse).
-     * @internal
-     */
-    get [KIT_ERROR_BRAND](): "http" {
-        return "http";
+  /**
+   * Brand shared by every build and copy of http-error-kit, so `isKitHttpError()`
+   * recognises this error even where `instanceof KitHttpError` fails (an error
+   * created by the ES module build and checked by the CommonJS build, or the reverse).
+   * @internal
+   */
+  get [KIT_ERROR_BRAND](): "http" {
+    return "http";
+  }
+
+  /**
+   * Initializes a new instance of the KitHttpError class.
+   * @param {number} statusCode - The HTTP status code associated with the error.
+   * @param {string} message - A human-readable error message.
+   * @param {*} [details] - Additional details about the error, if any.
+   * @param {...any} args - Additional arguments to pass to the formatter function.
+   */
+  constructor(
+    statusCode: number,
+    message: string,
+    details?: unknown,
+    ...args: unknown[]
+  ) {
+    /* istanbul ignore next */
+    super(message);
+    this.rawInputs = { statusCode, message, details, args };
+    applyHttpInputs(
+      this,
+      sharedConfig().formatter,
+      statusCode,
+      String(message),
+      details,
+      args,
+    );
+    Object.setPrototypeOf(this, new.target.prototype);
+    nameError(this, "KitHttpError", KitHttpError, new.target);
+  }
+
+  /**
+   * Configures a global formatter function for all instances of KitHttpError.
+   * This formatter will be used to format error details unless an instance-specific formatter is provided.
+   * @param {(statusCode: number, message: string, details?: unknown, ...args: unknown[]) => unknown} [formatter] - A function to format error details, which takes the status code, message, optional details, and additional arguments as parameters.
+   * @returns {void} Does not return a value.
+   */
+  static _configureFormatter(formatter?: IFormatter): void {
+    sharedConfig().formatter = formatter;
+  }
+
+  /**
+   * Sets a custom formatter function for this instance, which will be used to format error details.
+   * This will override any global formatter function set by `KitHttpErrorConfig.configureFormatter()`.
+   * @param {IFormatter} formatter - A function to format error details, which takes the status code, message, optional details, and additional arguments as parameters.
+   * @returns {this} The current instance for method chaining.
+   */
+  setFormatter(formatter: IFormatter): this {
+    this.instanceFormatter = formatter;
+    applyHttpInputs(
+      this,
+      formatter,
+      this.rawInputs.statusCode,
+      String(this.rawInputs.message),
+      this.rawInputs.details,
+      this.rawInputs.args,
+    );
+
+    return this;
+  }
+
+  /**
+   * Returns the raw input data associated with this instance.
+   * @returns {IRawInput} The raw input data associated with this instance.
+   */
+  getInputs() {
+    return this.rawInputs;
+  }
+
+  /**
+   * Returns a JSON-compatible object representation of this instance.
+   * If a formatter function is provided (either globally or instance-specific),
+   * it will be used to format the error details.
+   * Otherwise, the object will contain the `statusCode`, `message`, and `details` properties.
+   * @returns {{statusCode: number, message: string, details: unknown}} A JSON-compatible object representation of this instance.
+   */
+  toJSON() {
+    const formatter = this.instanceFormatter ?? sharedConfig().formatter;
+    if (formatter) {
+      return formatter(
+        this.rawInputs.statusCode,
+        this.rawInputs.message,
+        this.rawInputs.details,
+        ...this.rawInputs.args,
+      );
     }
+    return {
+      statusCode: this.rawInputs.statusCode,
+      message: this.rawInputs.message,
+      details: this.rawInputs.details,
+    };
+  }
 
-    /**
-     * Initializes a new instance of the KitHttpError class.
-     * @param {number} statusCode - The HTTP status code associated with the error.
-     * @param {string} message - A human-readable error message.
-     * @param {*} [details] - Additional details about the error, if any.
-     * @param {...any} args - Additional arguments to pass to the formatter function.
-     */
-    constructor(
-        statusCode: number,
-        message: string,
-        details?: unknown,
-        ...args: unknown[]
-    ) {
-        /* istanbul ignore next */
-        super(message);
-        this.rawInputs = { statusCode, message, details, args };
-        applyHttpInputs(
-            this,
-            sharedConfig().formatter,
-            statusCode,
-            String(message),
-            details,
-            args
-        );
-        Object.setPrototypeOf(this, new.target.prototype);
-        nameError(this, "KitHttpError", KitHttpError, new.target);
+  /**
+   * Sets a response header for this error instance.
+   *
+   * @param {string} name - The header field name.
+   * @param {string} value - The header field value.
+   * @returns {this} The current instance for method chaining.
+   *
+   * @example
+   * ```typescript
+   * throw new UnauthorizedError("Session expired")
+   *     .setHeader("WWW-Authenticate", 'Bearer error="token_expired"');
+   * ```
+   */
+  setHeader(name: string, value: string): this {
+    return this.setHeaders({ [name]: value });
+  }
+
+  /**
+   * Sets multiple response headers for this error instance.
+   *
+   * @param {Record<string, string>} headers - An object containing key-value pairs of headers.
+   * @returns {this} The current instance for method chaining.
+   *
+   * @example
+   * ```typescript
+   * throw new TooManyRequestsError("Rate limit exceeded")
+   *     .setHeaders({ "Retry-After": "60", "X-RateLimit-Limit": "100" });
+   * ```
+   */
+  setHeaders(headers: Record<string, string>): this {
+    if (!this.headers) {
+      this.headers = {};
     }
+    Object.assign(this.headers, headers);
+    return this;
+  }
 
-    /**
-     * Configures a global formatter function for all instances of KitHttpError.
-     * This formatter will be used to format error details unless an instance-specific formatter is provided.
-     * @param {(statusCode: number, message: string, details?: unknown, ...args: unknown[]) => unknown} [formatter] - A function to format error details, which takes the status code, message, optional details, and additional arguments as parameters.
-     * @returns {void} Does not return a value.
-     */
-    static _configureFormatter(formatter?: IFormatter): void {
-        sharedConfig().formatter = formatter;
-    }
-
-    /**
-     * Sets a custom formatter function for this instance, which will be used to format error details.
-     * This will override any global formatter function set by `KitHttpErrorConfig.configureFormatter()`.
-     * @param {IFormatter} formatter - A function to format error details, which takes the status code, message, optional details, and additional arguments as parameters.
-     * @returns {this} The current instance for method chaining.
-     */
-    setFormatter(formatter: IFormatter): this {
-        this.instanceFormatter = formatter;
-        applyHttpInputs(
-            this,
-            formatter,
-            this.rawInputs.statusCode,
-            String(this.rawInputs.message),
-            this.rawInputs.details,
-            this.rawInputs.args
-        );
-
-        return this;
-    }
-
-    /**
-     * Returns the raw input data associated with this instance.
-     * @returns {IRawInput} The raw input data associated with this instance.
-     */
-    getInputs() {
-        return this.rawInputs;
-    }
-
-    /**
-     * Returns a JSON-compatible object representation of this instance.
-     * If a formatter function is provided (either globally or instance-specific),
-     * it will be used to format the error details.
-     * Otherwise, the object will contain the `statusCode`, `message`, and `details` properties.
-     * @returns {{statusCode: number, message: string, details: unknown}} A JSON-compatible object representation of this instance.
-     */
-    toJSON() {
-        const formatter = this.instanceFormatter ?? sharedConfig().formatter;
-        if (formatter) {
-            return formatter(
-                this.rawInputs.statusCode,
-                this.rawInputs.message,
-                this.rawInputs.details,
-                ...this.rawInputs.args
-            );
-        }
-        return {
-            statusCode: this.rawInputs.statusCode,
-            message: this.rawInputs.message,
-            details: this.rawInputs.details,
-        };
-    }
-
-    /**
-     * Sets a response header for this error instance.
-     *
-     * @param {string} name - The header field name.
-     * @param {string} value - The header field value.
-     * @returns {this} The current instance for method chaining.
-     *
-     * @example
-     * ```typescript
-     * throw new UnauthorizedError("Session expired")
-     *     .setHeader("WWW-Authenticate", 'Bearer error="token_expired"');
-     * ```
-     */
-    setHeader(name: string, value: string): this {
-        return this.setHeaders({ [name]: value });
-    }
-
-    /**
-     * Sets multiple response headers for this error instance.
-     *
-     * @param {Record<string, string>} headers - An object containing key-value pairs of headers.
-     * @returns {this} The current instance for method chaining.
-     *
-     * @example
-     * ```typescript
-     * throw new TooManyRequestsError("Rate limit exceeded")
-     *     .setHeaders({ "Retry-After": "60", "X-RateLimit-Limit": "100" });
-     * ```
-     */
-    setHeaders(headers: Record<string, string>): this {
-        if (!this.headers) {
-            this.headers = {};
-        }
-        Object.assign(this.headers, headers);
-        return this;
-    }
-
-    /**
-     * Converts this error instance into a WHATWG standard Fetch Response object.
-     * Compatible with Next.js App Router, Cloudflare Workers, Hono, Bun, and modern Node.js runtimes.
-     *
-     * @param {ResponseInit} [init] - Optional ResponseInit configuration to override or supplement the response.
-     * @returns {Response} A Fetch API Response instance containing the serialized error body and HTTP status.
-     *
-     * @example
-     * ```typescript
-     * export async function GET() {
-     *     const err = new NotFoundError("Resource not found");
-     *     return err.toResponse();
-     * }
-     * ```
-     */
-    toResponse(init?: ResponseInit): Response {
-        return toFetchResponse(
-            this.toJSON(),
-            this.rawInputs.statusCode,
-            this.headers,
-            init
-        );
-    }
+  /**
+   * Converts this error instance into a WHATWG standard Fetch Response object.
+   * Compatible with Next.js App Router, Cloudflare Workers, Hono, Bun, and modern Node.js runtimes.
+   *
+   * @param {ResponseInit} [init] - Optional ResponseInit configuration to override or supplement the response.
+   * @returns {Response} A Fetch API Response instance containing the serialized error body and HTTP status.
+   *
+   * @example
+   * ```typescript
+   * export async function GET() {
+   *     const err = new NotFoundError("Resource not found");
+   *     return err.toResponse();
+   * }
+   * ```
+   */
+  toResponse(init?: ResponseInit): Response {
+    return toFetchResponse(
+      this.toJSON(),
+      this.rawInputs.statusCode,
+      this.headers,
+      init,
+    );
+  }
 }
 
 // Root-class errors (`new NotFoundError()` from "http-error-kit") created while a
@@ -266,19 +266,19 @@ acceptDynamicKind(KitHttpError, "http");
  * ```
  */
 export const isKitHttpError = (error: unknown): error is KitHttpError => {
-    // A branded error (2.x, from any build or copy) is decided by its brand alone.
-    const kind = kitErrorKind(error);
-    if (kind !== undefined) {
-        return kind === "http";
-    }
-    // Unbranded: this copy's classes, or the shape of an error created by 1.x.
-    return (
-        error instanceof KitHttpError ||
-        (error instanceof Error &&
-            typeof (error as KitHttpError).getInputs === "function" &&
-            typeof (error as KitHttpError).toJSON === "function" &&
-            typeof (error as KitHttpError).setFormatter === "function")
-    );
+  // A branded error (2.x, from any build or copy) is decided by its brand alone.
+  const kind = kitErrorKind(error);
+  if (kind !== undefined) {
+    return kind === "http";
+  }
+  // Unbranded: this copy's classes, or the shape of an error created by 1.x.
+  return (
+    error instanceof KitHttpError ||
+    (error instanceof Error &&
+      typeof (error as KitHttpError).getInputs === "function" &&
+      typeof (error as KitHttpError).toJSON === "function" &&
+      typeof (error as KitHttpError).setFormatter === "function")
+  );
 };
 
 /**
@@ -297,9 +297,9 @@ export const isKitHttpError = (error: unknown): error is KitHttpError => {
  * ```
  */
 export const isKitError = (
-    error: unknown
+  error: unknown,
 ): error is KitHttpError | KitGeneralError => {
-    return isKitHttpError(error) || isKitGeneralError(error);
+  return isKitHttpError(error) || isKitGeneralError(error);
 };
 
 /**
@@ -337,56 +337,55 @@ export const isKitError = (
  * ```
  */
 export const problemDetailsFormatter: IFormatter = (
-    statusCode: number,
-    message: string,
-    details?: unknown,
-    ...args: unknown[]
+  statusCode: number,
+  message: string,
+  details?: unknown,
+  ...args: unknown[]
 ): IRfcProblemDetails => {
-    const [firstArg] = args;
-    const title = getStatusDescription(statusCode) ?? "Unknown Error";
+  const [firstArg] = args;
+  const title = getStatusDescription(statusCode) ?? "Unknown Error";
 
-    const problem: IRfcProblemDetails = {
-        type: getStatusReferenceUrl(statusCode),
-        title,
-        status: statusCode,
-    };
+  const problem: IRfcProblemDetails = {
+    type: getStatusReferenceUrl(statusCode),
+    title,
+    status: statusCode,
+  };
 
-    const text =
-        message === undefined || message === null ? "" : String(message);
-    const explains = text !== "" && text !== title;
-    const extra =
-        typeof details === "string" && details !== "" ? details : undefined;
-    const detail =
-        explains && extra ? `${text}: ${extra}` : explains ? text : extra;
-    if (detail !== undefined) {
-        problem.detail = detail;
+  const text = message === undefined || message === null ? "" : String(message);
+  const explains = text !== "" && text !== title;
+  const extra =
+    typeof details === "string" && details !== "" ? details : undefined;
+  const detail =
+    explains && extra ? `${text}: ${extra}` : explains ? text : extra;
+  if (detail !== undefined) {
+    problem.detail = detail;
+  }
+
+  if (Array.isArray(details)) {
+    problem.invalidParams = details;
+  } else if (typeof details === "object" && details !== null) {
+    for (const [key, value] of Object.entries(details)) {
+      if (
+        !PROBLEM_DETAILS_MEMBERS.has(key) &&
+        key !== "issues" &&
+        key !== "__proto__"
+      ) {
+        problem[key] = value;
+      }
     }
-
-    if (Array.isArray(details)) {
-        problem.invalidParams = details;
-    } else if (typeof details === "object" && details !== null) {
-        for (const [key, value] of Object.entries(details)) {
-            if (
-                !PROBLEM_DETAILS_MEMBERS.has(key) &&
-                key !== "issues" &&
-                key !== "__proto__"
-            ) {
-                problem[key] = value;
-            }
-        }
-        const { issues } = details as { issues?: unknown };
-        if (Array.isArray(issues)) {
-            problem.invalidParams = issues;
-        } else if (issues !== undefined) {
-            problem.issues = issues;
-        }
+    const { issues } = details as { issues?: unknown };
+    if (Array.isArray(issues)) {
+      problem.invalidParams = issues;
+    } else if (issues !== undefined) {
+      problem.issues = issues;
     }
+  }
 
-    if (typeof firstArg === "string") {
-        problem.instance = firstArg;
-    }
+  if (typeof firstArg === "string") {
+    problem.instance = firstArg;
+  }
 
-    return problem;
+  return problem;
 };
 
 /**
@@ -402,30 +401,30 @@ export const problemDetailsFormatter: IFormatter = (
  * @returns {IRfcProblemDetails} A Problem Details object in the 1.x shape.
  */
 export const legacyProblemDetailsFormatter: IFormatter = (
-    statusCode: number,
-    message: string,
-    details?: unknown,
-    ...args: unknown[]
+  statusCode: number,
+  message: string,
+  details?: unknown,
+  ...args: unknown[]
 ): IRfcProblemDetails => {
-    const [firstArg] = args;
+  const [firstArg] = args;
 
-    const problem: IRfcProblemDetails = {
-        type: getStatusReferenceUrl(statusCode),
-        title: message,
-        status: statusCode,
-    };
+  const problem: IRfcProblemDetails = {
+    type: getStatusReferenceUrl(statusCode),
+    title: message,
+    status: statusCode,
+  };
 
-    if (typeof details === "string") {
-        problem.detail = details;
-    } else if (typeof details === "object" && details !== null) {
-        problem.invalidParams = details;
-    }
+  if (typeof details === "string") {
+    problem.detail = details;
+  } else if (typeof details === "object" && details !== null) {
+    problem.invalidParams = details;
+  }
 
-    if (typeof firstArg === "string") {
-        problem.instance = firstArg;
-    }
+  if (typeof firstArg === "string") {
+    problem.instance = firstArg;
+  }
 
-    return problem;
+  return problem;
 };
 
 /**
@@ -445,86 +444,86 @@ export const rfcProblemDetailsFormatter = problemDetailsFormatter;
  * ```
  */
 export class KitHttpErrorConfig {
-    /**
-     * Configures a global formatter function for all instances of KitHttpError.
-     * This formatter will be used to format error details unless an instance-specific formatter is provided.
-     * When this method is called, KitHttpError-based errors will be used globally.
-     * @param {(statusCode: number, message: string, details?: unknown, ...args: unknown[]) => unknown} formatter - A function to format error details, which takes the status code, message, optional details, and additional arguments as parameters.
-     * @returns {void} Does not return a value.
-     *
-     * @example
-     * ```typescript
-     * KitHttpErrorConfig.configureFormatter((status, msg, details) => ({
-     *     error: { status, message: msg, details }
-     * }));
-     * ```
-     */
-    static configureFormatter(formatter: IFormatter): void {
-        KitHttpError._configureFormatter(formatter);
-        sharedConfig().useKitHttpErrors = true; // Switch to using KitHttpError-based errors globally
-    }
+  /**
+   * Configures a global formatter function for all instances of KitHttpError.
+   * This formatter will be used to format error details unless an instance-specific formatter is provided.
+   * When this method is called, KitHttpError-based errors will be used globally.
+   * @param {(statusCode: number, message: string, details?: unknown, ...args: unknown[]) => unknown} formatter - A function to format error details, which takes the status code, message, optional details, and additional arguments as parameters.
+   * @returns {void} Does not return a value.
+   *
+   * @example
+   * ```typescript
+   * KitHttpErrorConfig.configureFormatter((status, msg, details) => ({
+   *     error: { status, message: msg, details }
+   * }));
+   * ```
+   */
+  static configureFormatter(formatter: IFormatter): void {
+    KitHttpError._configureFormatter(formatter);
+    sharedConfig().useKitHttpErrors = true; // Switch to using KitHttpError-based errors globally
+  }
 
-    /**
-     * Activates RFC 9457 Problem Details formatting globally for all KitHttpError instances.
-     * When called, all KitHttpError instances will be formatted as Problem Details objects.
-     *
-     * @param {IProblemDetailsOptions} [options] - `legacyProblemDetails: true` keeps the 1.x shape
-     * (message as `title`); see `legacyProblemDetailsFormatter`.
-     * @returns {void} Does not return a value.
-     *
-     * @example
-     * ```typescript
-     * import { KitHttpErrorConfig } from "http-error-kit";
-     *
-     * KitHttpErrorConfig.useProblemDetails();
-     * ```
-     */
-    static useProblemDetails(options?: IProblemDetailsOptions): void {
-        KitHttpErrorConfig.configureFormatter(
-            options?.legacyProblemDetails
-                ? legacyProblemDetailsFormatter
-                : problemDetailsFormatter
-        );
-    }
+  /**
+   * Activates RFC 9457 Problem Details formatting globally for all KitHttpError instances.
+   * When called, all KitHttpError instances will be formatted as Problem Details objects.
+   *
+   * @param {IProblemDetailsOptions} [options] - `legacyProblemDetails: true` keeps the 1.x shape
+   * (message as `title`); see `legacyProblemDetailsFormatter`.
+   * @returns {void} Does not return a value.
+   *
+   * @example
+   * ```typescript
+   * import { KitHttpErrorConfig } from "http-error-kit";
+   *
+   * KitHttpErrorConfig.useProblemDetails();
+   * ```
+   */
+  static useProblemDetails(options?: IProblemDetailsOptions): void {
+    KitHttpErrorConfig.configureFormatter(
+      options?.legacyProblemDetails
+        ? legacyProblemDetailsFormatter
+        : problemDetailsFormatter,
+    );
+  }
 
-    /**
-     * Alias for useProblemDetails.
-     * @param {IProblemDetailsOptions} [options] - `legacyProblemDetails: true` keeps the 1.x shape.
-     */
-    static useRfcProblemDetails(options?: IProblemDetailsOptions): void {
-        KitHttpErrorConfig.useProblemDetails(options);
-    }
+  /**
+   * Alias for useProblemDetails.
+   * @param {IProblemDetailsOptions} [options] - `legacyProblemDetails: true` keeps the 1.x shape.
+   */
+  static useRfcProblemDetails(options?: IProblemDetailsOptions): void {
+    KitHttpErrorConfig.useProblemDetails(options);
+  }
 
-    /**
-     * Checks if KitHttpError-based errors are being used globally.
-     *
-     * @returns {boolean} True if KitHttpError-based errors are enabled globally, false otherwise.
-     *
-     * @example
-     * ```typescript
-     * if (KitHttpErrorConfig.shouldUseKitHttpErrors()) {
-     *     console.log("Global KitHttpError formatting is active");
-     * }
-     * ```
-     */
-    static shouldUseKitHttpErrors(): boolean {
-        return sharedConfig().useKitHttpErrors;
-    }
+  /**
+   * Checks if KitHttpError-based errors are being used globally.
+   *
+   * @returns {boolean} True if KitHttpError-based errors are enabled globally, false otherwise.
+   *
+   * @example
+   * ```typescript
+   * if (KitHttpErrorConfig.shouldUseKitHttpErrors()) {
+   *     console.log("Global KitHttpError formatting is active");
+   * }
+   * ```
+   */
+  static shouldUseKitHttpErrors(): boolean {
+    return sharedConfig().useKitHttpErrors;
+  }
 
-    /**
-     * Resets the global formatter function and disables KitHttpError-based errors globally.
-     *
-     * @returns {void} Does not return a value.
-     *
-     * @example
-     * ```typescript
-     * KitHttpErrorConfig.resetFormatter();
-     * ```
-     */
-    static resetFormatter(): void {
-        KitHttpError._configureFormatter(undefined);
-        sharedConfig().useKitHttpErrors = false;
-    }
+  /**
+   * Resets the global formatter function and disables KitHttpError-based errors globally.
+   *
+   * @returns {void} Does not return a value.
+   *
+   * @example
+   * ```typescript
+   * KitHttpErrorConfig.resetFormatter();
+   * ```
+   */
+  static resetFormatter(): void {
+    KitHttpError._configureFormatter(undefined);
+    sharedConfig().useKitHttpErrors = false;
+  }
 }
 
 /**
@@ -537,26 +536,26 @@ export class KitHttpErrorConfig {
  * ```
  */
 export class BadRequestError extends KitHttpError {
-    /**
-     * Creates a new instance of the BadRequestError class.
-     * @param {string} message - The error message. Defaults to "Bad Request" if not provided.
-     * @param {any} [details] - Additional error details.
-     * @param {...any} args - Additional arguments to pass to the formatter function.
-     */
-    constructor(message?: string, details?: unknown, ...args: unknown[]) {
-        /* istanbul ignore next */
-        super(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_400 as number,
-            /* eslint-disable-next-line */
-            message ??
-                /* eslint-disable-next-line */
-                String(getStatusDescription(STATUS_CODES.HTTP_CODE_400)),
-            details,
-            ...args
-        );
-        nameError(this, "BadRequestError", BadRequestError, new.target);
-    }
+  /**
+   * Creates a new instance of the BadRequestError class.
+   * @param {string} message - The error message. Defaults to "Bad Request" if not provided.
+   * @param {any} [details] - Additional error details.
+   * @param {...any} args - Additional arguments to pass to the formatter function.
+   */
+  constructor(message?: string, details?: unknown, ...args: unknown[]) {
+    /* istanbul ignore next */
+    super(
+      /* eslint-disable-next-line */
+      STATUS_CODES.HTTP_CODE_400 as number,
+      /* eslint-disable-next-line */
+      message ??
+        /* eslint-disable-next-line */
+        String(getStatusDescription(STATUS_CODES.HTTP_CODE_400)),
+      details,
+      ...args,
+    );
+    nameError(this, "BadRequestError", BadRequestError, new.target);
+  }
 }
 
 /**
@@ -569,26 +568,26 @@ export class BadRequestError extends KitHttpError {
  * ```
  */
 export class UnauthorizedError extends KitHttpError {
-    /**
-     * Creates a new instance of the UnauthorizedError class.
-     * @param {string} [message] - The error message. Defaults to "Unauthorized" if not provided.
-     * @param {any} [details] - Additional error details.
-     * @param {...any} args - Additional arguments to pass to the formatter function.
-     */
-    constructor(message?: string, details?: unknown, ...args: unknown[]) {
-        /* istanbul ignore next */
-        super(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_401 as number,
-            /* eslint-disable-next-line */
-            message ??
-                /* eslint-disable-next-line */
-                String(getStatusDescription(STATUS_CODES.HTTP_CODE_401)),
-            details,
-            ...args
-        );
-        nameError(this, "UnauthorizedError", UnauthorizedError, new.target);
-    }
+  /**
+   * Creates a new instance of the UnauthorizedError class.
+   * @param {string} [message] - The error message. Defaults to "Unauthorized" if not provided.
+   * @param {any} [details] - Additional error details.
+   * @param {...any} args - Additional arguments to pass to the formatter function.
+   */
+  constructor(message?: string, details?: unknown, ...args: unknown[]) {
+    /* istanbul ignore next */
+    super(
+      /* eslint-disable-next-line */
+      STATUS_CODES.HTTP_CODE_401 as number,
+      /* eslint-disable-next-line */
+      message ??
+        /* eslint-disable-next-line */
+        String(getStatusDescription(STATUS_CODES.HTTP_CODE_401)),
+      details,
+      ...args,
+    );
+    nameError(this, "UnauthorizedError", UnauthorizedError, new.target);
+  }
 }
 /**
  * Creates a new instance of the KitHttpError class with a status code of 402, Payment Required.
@@ -600,31 +599,26 @@ export class UnauthorizedError extends KitHttpError {
  * ```
  */
 export class PaymentRequiredError extends KitHttpError {
-    /**
-     * Creates a new instance of the PaymentRequiredError class.
-     * @param {string} [message] - The error message. Defaults to "Payment Required" if not provided.
-     * @param {any} [details] - Additional error details.
-     * @param {...any} args - Additional arguments to pass to the formatter function.
-     */
-    constructor(message?: string, details?: unknown, ...args: unknown[]) {
-        /* istanbul ignore next */
-        super(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_402 as number,
-            /* eslint-disable-next-line */
-            message ??
-                /* eslint-disable-next-line */
-                String(getStatusDescription(STATUS_CODES.HTTP_CODE_402)),
-            details,
-            ...args
-        );
-        nameError(
-            this,
-            "PaymentRequiredError",
-            PaymentRequiredError,
-            new.target
-        );
-    }
+  /**
+   * Creates a new instance of the PaymentRequiredError class.
+   * @param {string} [message] - The error message. Defaults to "Payment Required" if not provided.
+   * @param {any} [details] - Additional error details.
+   * @param {...any} args - Additional arguments to pass to the formatter function.
+   */
+  constructor(message?: string, details?: unknown, ...args: unknown[]) {
+    /* istanbul ignore next */
+    super(
+      /* eslint-disable-next-line */
+      STATUS_CODES.HTTP_CODE_402 as number,
+      /* eslint-disable-next-line */
+      message ??
+        /* eslint-disable-next-line */
+        String(getStatusDescription(STATUS_CODES.HTTP_CODE_402)),
+      details,
+      ...args,
+    );
+    nameError(this, "PaymentRequiredError", PaymentRequiredError, new.target);
+  }
 }
 /**
  * Creates a new instance of the KitHttpError class with a status code of 403, Forbidden.
@@ -636,26 +630,26 @@ export class PaymentRequiredError extends KitHttpError {
  * ```
  */
 export class ForbiddenError extends KitHttpError {
-    /**
-     * Creates a new instance of the ForbiddenError class.
-     * @param {string} [message] - The error message. Defaults to "Forbidden" if not provided.
-     * @param {any} [details] - Additional error details.
-     * @param {...any} args - Additional arguments to pass to the formatter function.
-     */
-    constructor(message?: string, details?: unknown, ...args: unknown[]) {
-        /* istanbul ignore next */
-        super(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_403 as number,
-            /* eslint-disable-next-line */
-            message ??
-                /* eslint-disable-next-line */
-                String(getStatusDescription(STATUS_CODES.HTTP_CODE_403)),
-            details,
-            ...args
-        );
-        nameError(this, "ForbiddenError", ForbiddenError, new.target);
-    }
+  /**
+   * Creates a new instance of the ForbiddenError class.
+   * @param {string} [message] - The error message. Defaults to "Forbidden" if not provided.
+   * @param {any} [details] - Additional error details.
+   * @param {...any} args - Additional arguments to pass to the formatter function.
+   */
+  constructor(message?: string, details?: unknown, ...args: unknown[]) {
+    /* istanbul ignore next */
+    super(
+      /* eslint-disable-next-line */
+      STATUS_CODES.HTTP_CODE_403 as number,
+      /* eslint-disable-next-line */
+      message ??
+        /* eslint-disable-next-line */
+        String(getStatusDescription(STATUS_CODES.HTTP_CODE_403)),
+      details,
+      ...args,
+    );
+    nameError(this, "ForbiddenError", ForbiddenError, new.target);
+  }
 }
 /**
  * Creates a new instance of the KitHttpError class with a status code of 404, Not Found.
@@ -667,26 +661,26 @@ export class ForbiddenError extends KitHttpError {
  * ```
  */
 export class NotFoundError extends KitHttpError {
-    /**
-     * Creates a new instance of the NotFoundError class.
-     * @param {string} [message] - The error message. Defaults to "Not Found" if not provided.
-     * @param {any} [details] - Additional error details.
-     * @param {...any} args - Additional arguments to pass to the formatter function.
-     */
-    constructor(message?: string, details?: unknown, ...args: unknown[]) {
-        /* istanbul ignore next */
-        super(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_404 as number,
-            /* eslint-disable-next-line */
-            message ??
-                /* eslint-disable-next-line */
-                String(getStatusDescription(STATUS_CODES.HTTP_CODE_404)),
-            details,
-            ...args
-        );
-        nameError(this, "NotFoundError", NotFoundError, new.target);
-    }
+  /**
+   * Creates a new instance of the NotFoundError class.
+   * @param {string} [message] - The error message. Defaults to "Not Found" if not provided.
+   * @param {any} [details] - Additional error details.
+   * @param {...any} args - Additional arguments to pass to the formatter function.
+   */
+  constructor(message?: string, details?: unknown, ...args: unknown[]) {
+    /* istanbul ignore next */
+    super(
+      /* eslint-disable-next-line */
+      STATUS_CODES.HTTP_CODE_404 as number,
+      /* eslint-disable-next-line */
+      message ??
+        /* eslint-disable-next-line */
+        String(getStatusDescription(STATUS_CODES.HTTP_CODE_404)),
+      details,
+      ...args,
+    );
+    nameError(this, "NotFoundError", NotFoundError, new.target);
+  }
 }
 /**
  * Creates a new instance of the KitHttpError class with a status code of 405, Method Not Allowed.
@@ -698,31 +692,26 @@ export class NotFoundError extends KitHttpError {
  * ```
  */
 export class MethodNotAllowedError extends KitHttpError {
-    /**
-     * Creates a new instance of the MethodNotAllowedError class.
-     * @param {string} [message] - The error message. Defaults to "Method Not Allowed" if not provided.
-     * @param {any} [details] - Additional error details.
-     * @param {...any} args - Additional arguments to pass to the formatter function.
-     */
-    constructor(message?: string, details?: unknown, ...args: unknown[]) {
-        /* istanbul ignore next */
-        super(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_405 as number,
-            /* eslint-disable-next-line */
-            message ??
-                /* eslint-disable-next-line */
-                String(getStatusDescription(STATUS_CODES.HTTP_CODE_405)),
-            details,
-            ...args
-        );
-        nameError(
-            this,
-            "MethodNotAllowedError",
-            MethodNotAllowedError,
-            new.target
-        );
-    }
+  /**
+   * Creates a new instance of the MethodNotAllowedError class.
+   * @param {string} [message] - The error message. Defaults to "Method Not Allowed" if not provided.
+   * @param {any} [details] - Additional error details.
+   * @param {...any} args - Additional arguments to pass to the formatter function.
+   */
+  constructor(message?: string, details?: unknown, ...args: unknown[]) {
+    /* istanbul ignore next */
+    super(
+      /* eslint-disable-next-line */
+      STATUS_CODES.HTTP_CODE_405 as number,
+      /* eslint-disable-next-line */
+      message ??
+        /* eslint-disable-next-line */
+        String(getStatusDescription(STATUS_CODES.HTTP_CODE_405)),
+      details,
+      ...args,
+    );
+    nameError(this, "MethodNotAllowedError", MethodNotAllowedError, new.target);
+  }
 }
 /**
  * Creates a new instance of the KitHttpError class with a status code of 406, Not Acceptable.
@@ -734,26 +723,26 @@ export class MethodNotAllowedError extends KitHttpError {
  * ```
  */
 export class NotAcceptableError extends KitHttpError {
-    /**
-     * Creates a new instance of the NotAcceptableError class.
-     * @param {string} [message] - The error message. Defaults to "Not Acceptable" if not provided.
-     * @param {any} [details] - Additional error details.
-     * @param {...any} args - Additional arguments to pass to the formatter function.
-     */
-    constructor(message?: string, details?: unknown, ...args: unknown[]) {
-        /* istanbul ignore next */
-        super(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_406 as number,
-            /* eslint-disable-next-line */
-            message ??
-                /* eslint-disable-next-line */
-                String(getStatusDescription(STATUS_CODES.HTTP_CODE_406)),
-            details,
-            ...args
-        );
-        nameError(this, "NotAcceptableError", NotAcceptableError, new.target);
-    }
+  /**
+   * Creates a new instance of the NotAcceptableError class.
+   * @param {string} [message] - The error message. Defaults to "Not Acceptable" if not provided.
+   * @param {any} [details] - Additional error details.
+   * @param {...any} args - Additional arguments to pass to the formatter function.
+   */
+  constructor(message?: string, details?: unknown, ...args: unknown[]) {
+    /* istanbul ignore next */
+    super(
+      /* eslint-disable-next-line */
+      STATUS_CODES.HTTP_CODE_406 as number,
+      /* eslint-disable-next-line */
+      message ??
+        /* eslint-disable-next-line */
+        String(getStatusDescription(STATUS_CODES.HTTP_CODE_406)),
+      details,
+      ...args,
+    );
+    nameError(this, "NotAcceptableError", NotAcceptableError, new.target);
+  }
 }
 /**
  * Creates a new instance of the KitHttpError class with a status code of 407, Proxy Authentication Required.
@@ -765,31 +754,31 @@ export class NotAcceptableError extends KitHttpError {
  * ```
  */
 export class ProxyAuthenticationRequiredError extends KitHttpError {
-    /**
-     * Creates a new instance of the ProxyAuthenticationRequiredError class.
-     * @param {string} [message] - The error message. Defaults to "Proxy Authentication Required" if not provided.
-     * @param {any} [details] - Additional error details.
-     * @param {...any} args - Additional arguments to pass to the formatter function.
-     */
-    constructor(message?: string, details?: unknown, ...args: unknown[]) {
-        /* istanbul ignore next */
-        super(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_407 as number,
-            /* eslint-disable-next-line */
-            message ??
-                /* eslint-disable-next-line */
-                String(getStatusDescription(STATUS_CODES.HTTP_CODE_407)),
-            details,
-            ...args
-        );
-        nameError(
-            this,
-            "ProxyAuthenticationRequiredError",
-            ProxyAuthenticationRequiredError,
-            new.target
-        );
-    }
+  /**
+   * Creates a new instance of the ProxyAuthenticationRequiredError class.
+   * @param {string} [message] - The error message. Defaults to "Proxy Authentication Required" if not provided.
+   * @param {any} [details] - Additional error details.
+   * @param {...any} args - Additional arguments to pass to the formatter function.
+   */
+  constructor(message?: string, details?: unknown, ...args: unknown[]) {
+    /* istanbul ignore next */
+    super(
+      /* eslint-disable-next-line */
+      STATUS_CODES.HTTP_CODE_407 as number,
+      /* eslint-disable-next-line */
+      message ??
+        /* eslint-disable-next-line */
+        String(getStatusDescription(STATUS_CODES.HTTP_CODE_407)),
+      details,
+      ...args,
+    );
+    nameError(
+      this,
+      "ProxyAuthenticationRequiredError",
+      ProxyAuthenticationRequiredError,
+      new.target,
+    );
+  }
 }
 /**
  * Creates a new instance of the KitHttpError class with a status code of 408, Request Timeout.
@@ -801,26 +790,26 @@ export class ProxyAuthenticationRequiredError extends KitHttpError {
  * ```
  */
 export class RequestTimeoutError extends KitHttpError {
-    /**
-     * Creates a new instance of the RequestTimeoutError class.
-     * @param {string} [message] - The error message. Defaults to "Request Timeout" if not provided.
-     * @param {any} [details] - Additional error details.
-     * @param {...any} args - Additional arguments to pass to the formatter function.
-     */
-    constructor(message?: string, details?: unknown, ...args: unknown[]) {
-        /* istanbul ignore next */
-        super(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_408 as number,
-            /* eslint-disable-next-line */
-            message ??
-                /* eslint-disable-next-line */
-                String(getStatusDescription(STATUS_CODES.HTTP_CODE_408)),
-            details,
-            ...args
-        );
-        nameError(this, "RequestTimeoutError", RequestTimeoutError, new.target);
-    }
+  /**
+   * Creates a new instance of the RequestTimeoutError class.
+   * @param {string} [message] - The error message. Defaults to "Request Timeout" if not provided.
+   * @param {any} [details] - Additional error details.
+   * @param {...any} args - Additional arguments to pass to the formatter function.
+   */
+  constructor(message?: string, details?: unknown, ...args: unknown[]) {
+    /* istanbul ignore next */
+    super(
+      /* eslint-disable-next-line */
+      STATUS_CODES.HTTP_CODE_408 as number,
+      /* eslint-disable-next-line */
+      message ??
+        /* eslint-disable-next-line */
+        String(getStatusDescription(STATUS_CODES.HTTP_CODE_408)),
+      details,
+      ...args,
+    );
+    nameError(this, "RequestTimeoutError", RequestTimeoutError, new.target);
+  }
 }
 /**
  * Creates a new instance of the KitHttpError class with a status code of 409, Conflict.
@@ -832,26 +821,26 @@ export class RequestTimeoutError extends KitHttpError {
  * ```
  */
 export class ConflictError extends KitHttpError {
-    /**
-     * Creates a new instance of the ConflictError class.
-     * @param {string} [message] - The error message. Defaults to "Conflict" if not provided.
-     * @param {any} [details] - Additional error details.
-     * @param {...any} args - Additional arguments to pass to the formatter function.
-     */
-    constructor(message?: string, details?: unknown, ...args: unknown[]) {
-        /* istanbul ignore next */
-        super(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_409 as number,
-            /* eslint-disable-next-line */
-            message ??
-                /* eslint-disable-next-line */
-                String(getStatusDescription(STATUS_CODES.HTTP_CODE_409)),
-            details,
-            ...args
-        );
-        nameError(this, "ConflictError", ConflictError, new.target);
-    }
+  /**
+   * Creates a new instance of the ConflictError class.
+   * @param {string} [message] - The error message. Defaults to "Conflict" if not provided.
+   * @param {any} [details] - Additional error details.
+   * @param {...any} args - Additional arguments to pass to the formatter function.
+   */
+  constructor(message?: string, details?: unknown, ...args: unknown[]) {
+    /* istanbul ignore next */
+    super(
+      /* eslint-disable-next-line */
+      STATUS_CODES.HTTP_CODE_409 as number,
+      /* eslint-disable-next-line */
+      message ??
+        /* eslint-disable-next-line */
+        String(getStatusDescription(STATUS_CODES.HTTP_CODE_409)),
+      details,
+      ...args,
+    );
+    nameError(this, "ConflictError", ConflictError, new.target);
+  }
 }
 /**
  * Creates a new instance of the KitHttpError class with a status code of 410, Gone.
@@ -863,26 +852,26 @@ export class ConflictError extends KitHttpError {
  * ```
  */
 export class GoneError extends KitHttpError {
-    /**
-     * Creates a new instance of the GoneError class.
-     * @param {string} [message] - The error message. Defaults to "Gone" if not provided.
-     * @param {any} [details] - Additional error details.
-     * @param {...any} args - Additional arguments to pass to the formatter function.
-     */
-    constructor(message?: string, details?: unknown, ...args: unknown[]) {
-        /* istanbul ignore next */
-        super(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_410 as number,
-            /* eslint-disable-next-line */
-            message ??
-                /* eslint-disable-next-line */
-                String(getStatusDescription(STATUS_CODES.HTTP_CODE_410)),
-            details,
-            ...args
-        );
-        nameError(this, "GoneError", GoneError, new.target);
-    }
+  /**
+   * Creates a new instance of the GoneError class.
+   * @param {string} [message] - The error message. Defaults to "Gone" if not provided.
+   * @param {any} [details] - Additional error details.
+   * @param {...any} args - Additional arguments to pass to the formatter function.
+   */
+  constructor(message?: string, details?: unknown, ...args: unknown[]) {
+    /* istanbul ignore next */
+    super(
+      /* eslint-disable-next-line */
+      STATUS_CODES.HTTP_CODE_410 as number,
+      /* eslint-disable-next-line */
+      message ??
+        /* eslint-disable-next-line */
+        String(getStatusDescription(STATUS_CODES.HTTP_CODE_410)),
+      details,
+      ...args,
+    );
+    nameError(this, "GoneError", GoneError, new.target);
+  }
 }
 /**
  * Creates a new instance of the KitHttpError class with a status code of 411, Length Required.
@@ -894,26 +883,26 @@ export class GoneError extends KitHttpError {
  * ```
  */
 export class LengthRequiredError extends KitHttpError {
-    /**
-     * Creates a new instance of the LengthRequiredError class.
-     * @param {string} [message] - The error message. Defaults to "Length Required" if not provided.
-     * @param {any} [details] - Additional error details.
-     * @param {...any} args - Additional arguments to pass to the formatter function.
-     */
-    constructor(message?: string, details?: unknown, ...args: unknown[]) {
-        /* istanbul ignore next */
-        super(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_411 as number,
-            /* eslint-disable-next-line */
-            message ??
-                /* eslint-disable-next-line */
-                String(getStatusDescription(STATUS_CODES.HTTP_CODE_411)),
-            details,
-            ...args
-        );
-        nameError(this, "LengthRequiredError", LengthRequiredError, new.target);
-    }
+  /**
+   * Creates a new instance of the LengthRequiredError class.
+   * @param {string} [message] - The error message. Defaults to "Length Required" if not provided.
+   * @param {any} [details] - Additional error details.
+   * @param {...any} args - Additional arguments to pass to the formatter function.
+   */
+  constructor(message?: string, details?: unknown, ...args: unknown[]) {
+    /* istanbul ignore next */
+    super(
+      /* eslint-disable-next-line */
+      STATUS_CODES.HTTP_CODE_411 as number,
+      /* eslint-disable-next-line */
+      message ??
+        /* eslint-disable-next-line */
+        String(getStatusDescription(STATUS_CODES.HTTP_CODE_411)),
+      details,
+      ...args,
+    );
+    nameError(this, "LengthRequiredError", LengthRequiredError, new.target);
+  }
 }
 /**
  * Creates a new instance of the KitHttpError class with a status code of 412, Precondition Failed.
@@ -925,31 +914,31 @@ export class LengthRequiredError extends KitHttpError {
  * ```
  */
 export class PreconditionFailedError extends KitHttpError {
-    /**
-     * Creates a new instance of the PreconditionFailedError class.
-     * @param {string} [message] - The error message. Defaults to "Precondition Failed" if not provided.
-     * @param {any} [details] - Additional error details.
-     * @param {...any} args - Additional arguments to pass to the formatter function.
-     */
-    constructor(message?: string, details?: unknown, ...args: unknown[]) {
-        /* istanbul ignore next */
-        super(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_412 as number,
-            /* eslint-disable-next-line */
-            message ??
-                /* eslint-disable-next-line */
-                String(getStatusDescription(STATUS_CODES.HTTP_CODE_412)),
-            details,
-            ...args
-        );
-        nameError(
-            this,
-            "PreconditionFailedError",
-            PreconditionFailedError,
-            new.target
-        );
-    }
+  /**
+   * Creates a new instance of the PreconditionFailedError class.
+   * @param {string} [message] - The error message. Defaults to "Precondition Failed" if not provided.
+   * @param {any} [details] - Additional error details.
+   * @param {...any} args - Additional arguments to pass to the formatter function.
+   */
+  constructor(message?: string, details?: unknown, ...args: unknown[]) {
+    /* istanbul ignore next */
+    super(
+      /* eslint-disable-next-line */
+      STATUS_CODES.HTTP_CODE_412 as number,
+      /* eslint-disable-next-line */
+      message ??
+        /* eslint-disable-next-line */
+        String(getStatusDescription(STATUS_CODES.HTTP_CODE_412)),
+      details,
+      ...args,
+    );
+    nameError(
+      this,
+      "PreconditionFailedError",
+      PreconditionFailedError,
+      new.target,
+    );
+  }
 }
 /**
  * Creates a new instance of the KitHttpError class with a status code of 413, Content Too Large.
@@ -961,31 +950,26 @@ export class PreconditionFailedError extends KitHttpError {
  * ```
  */
 export class ContentTooLargeError extends KitHttpError {
-    /**
-     * Creates a new instance of the ContentTooLargeError class.
-     * @param {string} [message] - The error message. Defaults to "Content Too Large" if not provided.
-     * @param {any} [details] - Additional error details.
-     * @param {...any} args - Additional arguments to pass to the formatter function.
-     */
-    constructor(message?: string, details?: unknown, ...args: unknown[]) {
-        /* istanbul ignore next */
-        super(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_413 as number,
-            /* eslint-disable-next-line */
-            message ??
-                /* eslint-disable-next-line */
-                String(getStatusDescription(STATUS_CODES.HTTP_CODE_413)),
-            details,
-            ...args
-        );
-        nameError(
-            this,
-            "ContentTooLargeError",
-            ContentTooLargeError,
-            new.target
-        );
-    }
+  /**
+   * Creates a new instance of the ContentTooLargeError class.
+   * @param {string} [message] - The error message. Defaults to "Content Too Large" if not provided.
+   * @param {any} [details] - Additional error details.
+   * @param {...any} args - Additional arguments to pass to the formatter function.
+   */
+  constructor(message?: string, details?: unknown, ...args: unknown[]) {
+    /* istanbul ignore next */
+    super(
+      /* eslint-disable-next-line */
+      STATUS_CODES.HTTP_CODE_413 as number,
+      /* eslint-disable-next-line */
+      message ??
+        /* eslint-disable-next-line */
+        String(getStatusDescription(STATUS_CODES.HTTP_CODE_413)),
+      details,
+      ...args,
+    );
+    nameError(this, "ContentTooLargeError", ContentTooLargeError, new.target);
+  }
 }
 
 /**
@@ -1005,26 +989,26 @@ export type RequestTooLongError = ContentTooLargeError;
  * ```
  */
 export class UriTooLongError extends KitHttpError {
-    /**
-     * Creates a new instance of the UriTooLongError class.
-     * @param {string} [message] - The error message. Defaults to "URI Too Long" if not provided.
-     * @param {any} [details] - Additional error details.
-     * @param {...any} args - Additional arguments to pass to the formatter function.
-     */
-    constructor(message?: string, details?: unknown, ...args: unknown[]) {
-        /* istanbul ignore next */
-        super(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_414 as number,
-            /* eslint-disable-next-line */
-            message ??
-                /* eslint-disable-next-line */
-                String(getStatusDescription(STATUS_CODES.HTTP_CODE_414)),
-            details,
-            ...args
-        );
-        nameError(this, "UriTooLongError", UriTooLongError, new.target);
-    }
+  /**
+   * Creates a new instance of the UriTooLongError class.
+   * @param {string} [message] - The error message. Defaults to "URI Too Long" if not provided.
+   * @param {any} [details] - Additional error details.
+   * @param {...any} args - Additional arguments to pass to the formatter function.
+   */
+  constructor(message?: string, details?: unknown, ...args: unknown[]) {
+    /* istanbul ignore next */
+    super(
+      /* eslint-disable-next-line */
+      STATUS_CODES.HTTP_CODE_414 as number,
+      /* eslint-disable-next-line */
+      message ??
+        /* eslint-disable-next-line */
+        String(getStatusDescription(STATUS_CODES.HTTP_CODE_414)),
+      details,
+      ...args,
+    );
+    nameError(this, "UriTooLongError", UriTooLongError, new.target);
+  }
 }
 
 /**
@@ -1044,31 +1028,31 @@ export type RequestUriTooLongError = UriTooLongError;
  * ```
  */
 export class UnsupportedMediaTypeError extends KitHttpError {
-    /**
-     * Creates a new instance of the UnsupportedMediaTypeError class.
-     * @param {string} [message] - The error message. Defaults to "Unsupported Media Type" if not provided.
-     * @param {any} [details] - Additional error details.
-     * @param {...any} args - Additional arguments to pass to the formatter function.
-     */
-    constructor(message?: string, details?: unknown, ...args: unknown[]) {
-        /* istanbul ignore next */
-        super(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_415 as number,
-            /* eslint-disable-next-line */
-            message ??
-                /* eslint-disable-next-line */
-                String(getStatusDescription(STATUS_CODES.HTTP_CODE_415)),
-            details,
-            ...args
-        );
-        nameError(
-            this,
-            "UnsupportedMediaTypeError",
-            UnsupportedMediaTypeError,
-            new.target
-        );
-    }
+  /**
+   * Creates a new instance of the UnsupportedMediaTypeError class.
+   * @param {string} [message] - The error message. Defaults to "Unsupported Media Type" if not provided.
+   * @param {any} [details] - Additional error details.
+   * @param {...any} args - Additional arguments to pass to the formatter function.
+   */
+  constructor(message?: string, details?: unknown, ...args: unknown[]) {
+    /* istanbul ignore next */
+    super(
+      /* eslint-disable-next-line */
+      STATUS_CODES.HTTP_CODE_415 as number,
+      /* eslint-disable-next-line */
+      message ??
+        /* eslint-disable-next-line */
+        String(getStatusDescription(STATUS_CODES.HTTP_CODE_415)),
+      details,
+      ...args,
+    );
+    nameError(
+      this,
+      "UnsupportedMediaTypeError",
+      UnsupportedMediaTypeError,
+      new.target,
+    );
+  }
 }
 /**
  * Creates a new instance of the KitHttpError class with a status code of 416, Range Not Satisfiable.
@@ -1080,31 +1064,31 @@ export class UnsupportedMediaTypeError extends KitHttpError {
  * ```
  */
 export class RangeNotSatisfiableError extends KitHttpError {
-    /**
-     * Creates a new instance of the RangeNotSatisfiableError class.
-     * @param {string} [message] - The error message. Defaults to "Range Not Satisfiable" if not provided.
-     * @param {any} [details] - Additional error details.
-     * @param {...any} args - Additional arguments to pass to the formatter function.
-     */
-    constructor(message?: string, details?: unknown, ...args: unknown[]) {
-        /* istanbul ignore next */
-        super(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_416 as number,
-            /* eslint-disable-next-line */
-            message ??
-                /* eslint-disable-next-line */
-                String(getStatusDescription(STATUS_CODES.HTTP_CODE_416)),
-            details,
-            ...args
-        );
-        nameError(
-            this,
-            "RangeNotSatisfiableError",
-            RangeNotSatisfiableError,
-            new.target
-        );
-    }
+  /**
+   * Creates a new instance of the RangeNotSatisfiableError class.
+   * @param {string} [message] - The error message. Defaults to "Range Not Satisfiable" if not provided.
+   * @param {any} [details] - Additional error details.
+   * @param {...any} args - Additional arguments to pass to the formatter function.
+   */
+  constructor(message?: string, details?: unknown, ...args: unknown[]) {
+    /* istanbul ignore next */
+    super(
+      /* eslint-disable-next-line */
+      STATUS_CODES.HTTP_CODE_416 as number,
+      /* eslint-disable-next-line */
+      message ??
+        /* eslint-disable-next-line */
+        String(getStatusDescription(STATUS_CODES.HTTP_CODE_416)),
+      details,
+      ...args,
+    );
+    nameError(
+      this,
+      "RangeNotSatisfiableError",
+      RangeNotSatisfiableError,
+      new.target,
+    );
+  }
 }
 
 /**
@@ -1124,31 +1108,31 @@ export type RequestedRangeNotSatisfiableError = RangeNotSatisfiableError;
  * ```
  */
 export class ExpectationFailedError extends KitHttpError {
-    /**
-     * Creates a new instance of the ExpectationFailedError class.
-     * @param {string} [message] - The error message. Defaults to "Expectation Failed" if not provided.
-     * @param {any} [details] - Additional error details.
-     * @param {...any} args - Additional arguments to pass to the formatter function.
-     */
-    constructor(message?: string, details?: unknown, ...args: unknown[]) {
-        /* istanbul ignore next */
-        super(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_417 as number,
-            /* eslint-disable-next-line */
-            message ??
-                /* eslint-disable-next-line */
-                String(getStatusDescription(STATUS_CODES.HTTP_CODE_417)),
-            details,
-            ...args
-        );
-        nameError(
-            this,
-            "ExpectationFailedError",
-            ExpectationFailedError,
-            new.target
-        );
-    }
+  /**
+   * Creates a new instance of the ExpectationFailedError class.
+   * @param {string} [message] - The error message. Defaults to "Expectation Failed" if not provided.
+   * @param {any} [details] - Additional error details.
+   * @param {...any} args - Additional arguments to pass to the formatter function.
+   */
+  constructor(message?: string, details?: unknown, ...args: unknown[]) {
+    /* istanbul ignore next */
+    super(
+      /* eslint-disable-next-line */
+      STATUS_CODES.HTTP_CODE_417 as number,
+      /* eslint-disable-next-line */
+      message ??
+        /* eslint-disable-next-line */
+        String(getStatusDescription(STATUS_CODES.HTTP_CODE_417)),
+      details,
+      ...args,
+    );
+    nameError(
+      this,
+      "ExpectationFailedError",
+      ExpectationFailedError,
+      new.target,
+    );
+  }
 }
 /**
  * Creates a new instance of the KitHttpError class with a status code of 418, I'm a teapot.
@@ -1160,26 +1144,26 @@ export class ExpectationFailedError extends KitHttpError {
  * ```
  */
 export class ImATeapotError extends KitHttpError {
-    /**
-     * Creates a new instance of the ImATeapotError class.
-     * @param {string} [message] - The error message. Defaults to "I'm a teapot" if not provided.
-     * @param {any} [details] - Additional error details.
-     * @param {...any} args - Additional arguments to pass to the formatter function.
-     */
-    constructor(message?: string, details?: unknown, ...args: unknown[]) {
-        /* istanbul ignore next */
-        super(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_418 as number,
-            /* eslint-disable-next-line */
-            message ??
-                /* eslint-disable-next-line */
-                String(getStatusDescription(STATUS_CODES.HTTP_CODE_418)),
-            details,
-            ...args
-        );
-        nameError(this, "ImATeapotError", ImATeapotError, new.target);
-    }
+  /**
+   * Creates a new instance of the ImATeapotError class.
+   * @param {string} [message] - The error message. Defaults to "I'm a teapot" if not provided.
+   * @param {any} [details] - Additional error details.
+   * @param {...any} args - Additional arguments to pass to the formatter function.
+   */
+  constructor(message?: string, details?: unknown, ...args: unknown[]) {
+    /* istanbul ignore next */
+    super(
+      /* eslint-disable-next-line */
+      STATUS_CODES.HTTP_CODE_418 as number,
+      /* eslint-disable-next-line */
+      message ??
+        /* eslint-disable-next-line */
+        String(getStatusDescription(STATUS_CODES.HTTP_CODE_418)),
+      details,
+      ...args,
+    );
+    nameError(this, "ImATeapotError", ImATeapotError, new.target);
+  }
 }
 /**
  * Creates a new instance of the KitHttpError class with a status code of 419, Insufficient Space on Resource.
@@ -1191,31 +1175,31 @@ export class ImATeapotError extends KitHttpError {
  * ```
  */
 export class InsufficientSpaceOnResourceError extends KitHttpError {
-    /**
-     * Creates a new instance of the InsufficientSpaceOnResourceError class.
-     * @param {string} [message] - The error message. Defaults to "Insufficient Space on Resource" if not provided.
-     * @param {any} [details] - Additional error details.
-     * @param {...any} args - Additional arguments to pass to the formatter function.
-     */
-    constructor(message?: string, details?: unknown, ...args: unknown[]) {
-        /* istanbul ignore next */
-        super(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_419 as number,
-            /* eslint-disable-next-line */
-            message ??
-                /* eslint-disable-next-line */
-                String(getStatusDescription(STATUS_CODES.HTTP_CODE_419)),
-            details,
-            ...args
-        );
-        nameError(
-            this,
-            "InsufficientSpaceOnResourceError",
-            InsufficientSpaceOnResourceError,
-            new.target
-        );
-    }
+  /**
+   * Creates a new instance of the InsufficientSpaceOnResourceError class.
+   * @param {string} [message] - The error message. Defaults to "Insufficient Space on Resource" if not provided.
+   * @param {any} [details] - Additional error details.
+   * @param {...any} args - Additional arguments to pass to the formatter function.
+   */
+  constructor(message?: string, details?: unknown, ...args: unknown[]) {
+    /* istanbul ignore next */
+    super(
+      /* eslint-disable-next-line */
+      STATUS_CODES.HTTP_CODE_419 as number,
+      /* eslint-disable-next-line */
+      message ??
+        /* eslint-disable-next-line */
+        String(getStatusDescription(STATUS_CODES.HTTP_CODE_419)),
+      details,
+      ...args,
+    );
+    nameError(
+      this,
+      "InsufficientSpaceOnResourceError",
+      InsufficientSpaceOnResourceError,
+      new.target,
+    );
+  }
 }
 /**
  * Creates a new instance of the KitHttpError class with a status code of 420, Method Failure.
@@ -1227,26 +1211,26 @@ export class InsufficientSpaceOnResourceError extends KitHttpError {
  * ```
  */
 export class MethodFailureError extends KitHttpError {
-    /**
-     * Creates a new instance of the MethodFailureError class.
-     * @param {string} [message] - The error message. Defaults to "Method Failure" if not provided.
-     * @param {any} [details] - Additional error details.
-     * @param {...any} args - Additional arguments to pass to the formatter function.
-     */
-    constructor(message?: string, details?: unknown, ...args: unknown[]) {
-        /* istanbul ignore next */
-        super(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_420 as number,
-            /* eslint-disable-next-line */
-            message ??
-                /* eslint-disable-next-line */
-                String(getStatusDescription(STATUS_CODES.HTTP_CODE_420)),
-            details,
-            ...args
-        );
-        nameError(this, "MethodFailureError", MethodFailureError, new.target);
-    }
+  /**
+   * Creates a new instance of the MethodFailureError class.
+   * @param {string} [message] - The error message. Defaults to "Method Failure" if not provided.
+   * @param {any} [details] - Additional error details.
+   * @param {...any} args - Additional arguments to pass to the formatter function.
+   */
+  constructor(message?: string, details?: unknown, ...args: unknown[]) {
+    /* istanbul ignore next */
+    super(
+      /* eslint-disable-next-line */
+      STATUS_CODES.HTTP_CODE_420 as number,
+      /* eslint-disable-next-line */
+      message ??
+        /* eslint-disable-next-line */
+        String(getStatusDescription(STATUS_CODES.HTTP_CODE_420)),
+      details,
+      ...args,
+    );
+    nameError(this, "MethodFailureError", MethodFailureError, new.target);
+  }
 }
 /**
  * Creates a new instance of the KitHttpError class with a status code of 421, Misdirected Request.
@@ -1258,31 +1242,31 @@ export class MethodFailureError extends KitHttpError {
  * ```
  */
 export class MisdirectedRequestError extends KitHttpError {
-    /**
-     * Creates a new instance of the MisdirectedRequestError class.
-     * @param {string} [message] - The error message. Defaults to "Misdirected Request" if not provided.
-     * @param {any} [details] - Additional error details.
-     * @param {...any} args - Additional arguments to pass to the formatter function.
-     */
-    constructor(message?: string, details?: unknown, ...args: unknown[]) {
-        /* istanbul ignore next */
-        super(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_421 as number,
-            /* eslint-disable-next-line */
-            message ??
-                /* eslint-disable-next-line */
-                String(getStatusDescription(STATUS_CODES.HTTP_CODE_421)),
-            details,
-            ...args
-        );
-        nameError(
-            this,
-            "MisdirectedRequestError",
-            MisdirectedRequestError,
-            new.target
-        );
-    }
+  /**
+   * Creates a new instance of the MisdirectedRequestError class.
+   * @param {string} [message] - The error message. Defaults to "Misdirected Request" if not provided.
+   * @param {any} [details] - Additional error details.
+   * @param {...any} args - Additional arguments to pass to the formatter function.
+   */
+  constructor(message?: string, details?: unknown, ...args: unknown[]) {
+    /* istanbul ignore next */
+    super(
+      /* eslint-disable-next-line */
+      STATUS_CODES.HTTP_CODE_421 as number,
+      /* eslint-disable-next-line */
+      message ??
+        /* eslint-disable-next-line */
+        String(getStatusDescription(STATUS_CODES.HTTP_CODE_421)),
+      details,
+      ...args,
+    );
+    nameError(
+      this,
+      "MisdirectedRequestError",
+      MisdirectedRequestError,
+      new.target,
+    );
+  }
 }
 /**
  * Creates a new instance of the KitHttpError class with a status code of 422, Unprocessable Content.
@@ -1294,31 +1278,31 @@ export class MisdirectedRequestError extends KitHttpError {
  * ```
  */
 export class UnprocessableContentError extends KitHttpError {
-    /**
-     * Creates a new instance of the UnprocessableContentError class.
-     * @param {string} [message] - The error message. Defaults to "Unprocessable Content" if not provided.
-     * @param {any} [details] - Additional error details.
-     * @param {...any} args - Additional arguments to pass to the formatter function.
-     */
-    constructor(message?: string, details?: unknown, ...args: unknown[]) {
-        /* istanbul ignore next */
-        super(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_422 as number,
-            /* eslint-disable-next-line */
-            message ??
-                /* eslint-disable-next-line */
-                String(getStatusDescription(STATUS_CODES.HTTP_CODE_422)),
-            details,
-            ...args
-        );
-        nameError(
-            this,
-            "UnprocessableContentError",
-            UnprocessableContentError,
-            new.target
-        );
-    }
+  /**
+   * Creates a new instance of the UnprocessableContentError class.
+   * @param {string} [message] - The error message. Defaults to "Unprocessable Content" if not provided.
+   * @param {any} [details] - Additional error details.
+   * @param {...any} args - Additional arguments to pass to the formatter function.
+   */
+  constructor(message?: string, details?: unknown, ...args: unknown[]) {
+    /* istanbul ignore next */
+    super(
+      /* eslint-disable-next-line */
+      STATUS_CODES.HTTP_CODE_422 as number,
+      /* eslint-disable-next-line */
+      message ??
+        /* eslint-disable-next-line */
+        String(getStatusDescription(STATUS_CODES.HTTP_CODE_422)),
+      details,
+      ...args,
+    );
+    nameError(
+      this,
+      "UnprocessableContentError",
+      UnprocessableContentError,
+      new.target,
+    );
+  }
 }
 
 /**
@@ -1338,26 +1322,26 @@ export type UnprocessableEntityError = UnprocessableContentError;
  * ```
  */
 export class LockedError extends KitHttpError {
-    /**
-     * Creates a new instance of the LockedError class.
-     * @param {string} [message] - The error message. Defaults to "Locked" if not provided.
-     * @param {any} [details] - Additional error details.
-     * @param {...any} args - Additional arguments to pass to the formatter function.
-     */
-    constructor(message?: string, details?: unknown, ...args: unknown[]) {
-        /* istanbul ignore next */
-        super(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_423 as number,
-            /* eslint-disable-next-line */
-            message ??
-                /* eslint-disable-next-line */
-                String(getStatusDescription(STATUS_CODES.HTTP_CODE_423)),
-            details,
-            ...args
-        );
-        nameError(this, "LockedError", LockedError, new.target);
-    }
+  /**
+   * Creates a new instance of the LockedError class.
+   * @param {string} [message] - The error message. Defaults to "Locked" if not provided.
+   * @param {any} [details] - Additional error details.
+   * @param {...any} args - Additional arguments to pass to the formatter function.
+   */
+  constructor(message?: string, details?: unknown, ...args: unknown[]) {
+    /* istanbul ignore next */
+    super(
+      /* eslint-disable-next-line */
+      STATUS_CODES.HTTP_CODE_423 as number,
+      /* eslint-disable-next-line */
+      message ??
+        /* eslint-disable-next-line */
+        String(getStatusDescription(STATUS_CODES.HTTP_CODE_423)),
+      details,
+      ...args,
+    );
+    nameError(this, "LockedError", LockedError, new.target);
+  }
 }
 /**
  * Creates a new instance of the KitHttpError class with a status code of 424, Failed Dependency.
@@ -1369,31 +1353,26 @@ export class LockedError extends KitHttpError {
  * ```
  */
 export class FailedDependencyError extends KitHttpError {
-    /**
-     * Creates a new instance of the FailedDependencyError class.
-     * @param {string} [message] - The error message. Defaults to "Failed Dependency" if not provided.
-     * @param {any} [details] - Additional error details.
-     * @param {...any} args - Additional arguments to pass to the formatter function.
-     */
-    constructor(message?: string, details?: unknown, ...args: unknown[]) {
-        /* istanbul ignore next */
-        super(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_424 as number,
-            /* eslint-disable-next-line */
-            message ??
-                /* eslint-disable-next-line */
-                String(getStatusDescription(STATUS_CODES.HTTP_CODE_424)),
-            details,
-            ...args
-        );
-        nameError(
-            this,
-            "FailedDependencyError",
-            FailedDependencyError,
-            new.target
-        );
-    }
+  /**
+   * Creates a new instance of the FailedDependencyError class.
+   * @param {string} [message] - The error message. Defaults to "Failed Dependency" if not provided.
+   * @param {any} [details] - Additional error details.
+   * @param {...any} args - Additional arguments to pass to the formatter function.
+   */
+  constructor(message?: string, details?: unknown, ...args: unknown[]) {
+    /* istanbul ignore next */
+    super(
+      /* eslint-disable-next-line */
+      STATUS_CODES.HTTP_CODE_424 as number,
+      /* eslint-disable-next-line */
+      message ??
+        /* eslint-disable-next-line */
+        String(getStatusDescription(STATUS_CODES.HTTP_CODE_424)),
+      details,
+      ...args,
+    );
+    nameError(this, "FailedDependencyError", FailedDependencyError, new.target);
+  }
 }
 /**
  * Creates a new instance of the KitHttpError class with a status code of 425, Too Early.
@@ -1405,26 +1384,26 @@ export class FailedDependencyError extends KitHttpError {
  * ```
  */
 export class TooEarlyError extends KitHttpError {
-    /**
-     * Creates a new instance of the TooEarlyError class.
-     * @param {string} [message] - The error message. Defaults to "Too Early" if not provided.
-     * @param {any} [details] - Additional error details.
-     * @param {...any} args - Additional arguments to pass to the formatter function.
-     */
-    constructor(message?: string, details?: unknown, ...args: unknown[]) {
-        /* istanbul ignore next */
-        super(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_425 as number,
-            /* eslint-disable-next-line */
-            message ??
-                /* eslint-disable-next-line */
-                String(getStatusDescription(STATUS_CODES.HTTP_CODE_425)),
-            details,
-            ...args
-        );
-        nameError(this, "TooEarlyError", TooEarlyError, new.target);
-    }
+  /**
+   * Creates a new instance of the TooEarlyError class.
+   * @param {string} [message] - The error message. Defaults to "Too Early" if not provided.
+   * @param {any} [details] - Additional error details.
+   * @param {...any} args - Additional arguments to pass to the formatter function.
+   */
+  constructor(message?: string, details?: unknown, ...args: unknown[]) {
+    /* istanbul ignore next */
+    super(
+      /* eslint-disable-next-line */
+      STATUS_CODES.HTTP_CODE_425 as number,
+      /* eslint-disable-next-line */
+      message ??
+        /* eslint-disable-next-line */
+        String(getStatusDescription(STATUS_CODES.HTTP_CODE_425)),
+      details,
+      ...args,
+    );
+    nameError(this, "TooEarlyError", TooEarlyError, new.target);
+  }
 }
 /**
  * Creates a new instance of the KitHttpError class with a status code of 426, Upgrade Required.
@@ -1436,31 +1415,26 @@ export class TooEarlyError extends KitHttpError {
  * ```
  */
 export class UpgradeRequiredError extends KitHttpError {
-    /**
-     * Creates a new instance of the UpgradeRequiredError class.
-     * @param {string} [message] - The error message. Defaults to "Upgrade Required" if not provided.
-     * @param {any} [details] - Additional error details.
-     * @param {...any} args - Additional arguments to pass to the formatter function.
-     */
-    constructor(message?: string, details?: unknown, ...args: unknown[]) {
-        /* istanbul ignore next */
-        super(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_426 as number,
-            /* eslint-disable-next-line */
-            message ??
-                /* eslint-disable-next-line */
-                String(getStatusDescription(STATUS_CODES.HTTP_CODE_426)),
-            details,
-            ...args
-        );
-        nameError(
-            this,
-            "UpgradeRequiredError",
-            UpgradeRequiredError,
-            new.target
-        );
-    }
+  /**
+   * Creates a new instance of the UpgradeRequiredError class.
+   * @param {string} [message] - The error message. Defaults to "Upgrade Required" if not provided.
+   * @param {any} [details] - Additional error details.
+   * @param {...any} args - Additional arguments to pass to the formatter function.
+   */
+  constructor(message?: string, details?: unknown, ...args: unknown[]) {
+    /* istanbul ignore next */
+    super(
+      /* eslint-disable-next-line */
+      STATUS_CODES.HTTP_CODE_426 as number,
+      /* eslint-disable-next-line */
+      message ??
+        /* eslint-disable-next-line */
+        String(getStatusDescription(STATUS_CODES.HTTP_CODE_426)),
+      details,
+      ...args,
+    );
+    nameError(this, "UpgradeRequiredError", UpgradeRequiredError, new.target);
+  }
 }
 /**
  * Creates a new instance of the KitHttpError class with a status code of 428, Precondition Required.
@@ -1472,31 +1446,31 @@ export class UpgradeRequiredError extends KitHttpError {
  * ```
  */
 export class PreconditionRequiredError extends KitHttpError {
-    /**
-     * Creates a new instance of the PreconditionRequiredError class.
-     * @param {string} [message] - The error message. Defaults to "Precondition Required" if not provided.
-     * @param {any} [details] - Additional error details.
-     * @param {...any} args - Additional arguments to pass to the formatter function.
-     */
-    constructor(message?: string, details?: unknown, ...args: unknown[]) {
-        /* istanbul ignore next */
-        super(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_428 as number,
-            /* eslint-disable-next-line */
-            message ??
-                /* eslint-disable-next-line */
-                String(getStatusDescription(STATUS_CODES.HTTP_CODE_428)),
-            details,
-            ...args
-        );
-        nameError(
-            this,
-            "PreconditionRequiredError",
-            PreconditionRequiredError,
-            new.target
-        );
-    }
+  /**
+   * Creates a new instance of the PreconditionRequiredError class.
+   * @param {string} [message] - The error message. Defaults to "Precondition Required" if not provided.
+   * @param {any} [details] - Additional error details.
+   * @param {...any} args - Additional arguments to pass to the formatter function.
+   */
+  constructor(message?: string, details?: unknown, ...args: unknown[]) {
+    /* istanbul ignore next */
+    super(
+      /* eslint-disable-next-line */
+      STATUS_CODES.HTTP_CODE_428 as number,
+      /* eslint-disable-next-line */
+      message ??
+        /* eslint-disable-next-line */
+        String(getStatusDescription(STATUS_CODES.HTTP_CODE_428)),
+      details,
+      ...args,
+    );
+    nameError(
+      this,
+      "PreconditionRequiredError",
+      PreconditionRequiredError,
+      new.target,
+    );
+  }
 }
 /**
  * Creates a new instance of the KitHttpError class with a status code of 429, Too Many Requests.
@@ -1508,31 +1482,26 @@ export class PreconditionRequiredError extends KitHttpError {
  * ```
  */
 export class TooManyRequestsError extends KitHttpError {
-    /**
-     * Creates a new instance of the TooManyRequestsError class.
-     * @param {string} [message] - The error message. Defaults to "Too Many Requests" if not provided.
-     * @param {any} [details] - Additional error details.
-     * @param {...any} args - Additional arguments to pass to the formatter function.
-     */
-    constructor(message?: string, details?: unknown, ...args: unknown[]) {
-        /* istanbul ignore next */
-        super(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_429 as number,
-            /* eslint-disable-next-line */
-            message ??
-                /* eslint-disable-next-line */
-                String(getStatusDescription(STATUS_CODES.HTTP_CODE_429)),
-            details,
-            ...args
-        );
-        nameError(
-            this,
-            "TooManyRequestsError",
-            TooManyRequestsError,
-            new.target
-        );
-    }
+  /**
+   * Creates a new instance of the TooManyRequestsError class.
+   * @param {string} [message] - The error message. Defaults to "Too Many Requests" if not provided.
+   * @param {any} [details] - Additional error details.
+   * @param {...any} args - Additional arguments to pass to the formatter function.
+   */
+  constructor(message?: string, details?: unknown, ...args: unknown[]) {
+    /* istanbul ignore next */
+    super(
+      /* eslint-disable-next-line */
+      STATUS_CODES.HTTP_CODE_429 as number,
+      /* eslint-disable-next-line */
+      message ??
+        /* eslint-disable-next-line */
+        String(getStatusDescription(STATUS_CODES.HTTP_CODE_429)),
+      details,
+      ...args,
+    );
+    nameError(this, "TooManyRequestsError", TooManyRequestsError, new.target);
+  }
 }
 /**
  * Creates a new instance of the KitHttpError class with a status code of 431, Request Header Fields Too Large.
@@ -1544,31 +1513,31 @@ export class TooManyRequestsError extends KitHttpError {
  * ```
  */
 export class RequestHeaderFieldsTooLargeError extends KitHttpError {
-    /**
-     * Creates a new instance of the RequestHeaderFieldsTooLargeError class.
-     * @param {string} [message] - The error message. Defaults to "Request Header Fields Too Large" if not provided.
-     * @param {any} [details] - Additional error details.
-     * @param {...any} args - Additional arguments to pass to the formatter function.
-     */
-    constructor(message?: string, details?: unknown, ...args: unknown[]) {
-        /* istanbul ignore next */
-        super(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_431 as number,
-            /* eslint-disable-next-line */
-            message ??
-                /* eslint-disable-next-line */
-                String(getStatusDescription(STATUS_CODES.HTTP_CODE_431)),
-            details,
-            ...args
-        );
-        nameError(
-            this,
-            "RequestHeaderFieldsTooLargeError",
-            RequestHeaderFieldsTooLargeError,
-            new.target
-        );
-    }
+  /**
+   * Creates a new instance of the RequestHeaderFieldsTooLargeError class.
+   * @param {string} [message] - The error message. Defaults to "Request Header Fields Too Large" if not provided.
+   * @param {any} [details] - Additional error details.
+   * @param {...any} args - Additional arguments to pass to the formatter function.
+   */
+  constructor(message?: string, details?: unknown, ...args: unknown[]) {
+    /* istanbul ignore next */
+    super(
+      /* eslint-disable-next-line */
+      STATUS_CODES.HTTP_CODE_431 as number,
+      /* eslint-disable-next-line */
+      message ??
+        /* eslint-disable-next-line */
+        String(getStatusDescription(STATUS_CODES.HTTP_CODE_431)),
+      details,
+      ...args,
+    );
+    nameError(
+      this,
+      "RequestHeaderFieldsTooLargeError",
+      RequestHeaderFieldsTooLargeError,
+      new.target,
+    );
+  }
 }
 /**
  * Creates a new instance of the KitHttpError class with a status code of 451, Unavailable For Legal Reasons.
@@ -1580,31 +1549,31 @@ export class RequestHeaderFieldsTooLargeError extends KitHttpError {
  * ```
  */
 export class UnavailableForLegalReasonsError extends KitHttpError {
-    /**
-     * Creates a new instance of the UnavailableForLegalReasonsError class.
-     * @param {string} [message] - The error message. Defaults to "Unavailable For Legal Reasons" if not provided.
-     * @param {any} [details] - Additional error details.
-     * @param {...any} args - Additional arguments to pass to the formatter function.
-     */
-    constructor(message?: string, details?: unknown, ...args: unknown[]) {
-        /* istanbul ignore next */
-        super(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_451 as number,
-            /* eslint-disable-next-line */
-            message ??
-                /* eslint-disable-next-line */
-                String(getStatusDescription(STATUS_CODES.HTTP_CODE_451)),
-            details,
-            ...args
-        );
-        nameError(
-            this,
-            "UnavailableForLegalReasonsError",
-            UnavailableForLegalReasonsError,
-            new.target
-        );
-    }
+  /**
+   * Creates a new instance of the UnavailableForLegalReasonsError class.
+   * @param {string} [message] - The error message. Defaults to "Unavailable For Legal Reasons" if not provided.
+   * @param {any} [details] - Additional error details.
+   * @param {...any} args - Additional arguments to pass to the formatter function.
+   */
+  constructor(message?: string, details?: unknown, ...args: unknown[]) {
+    /* istanbul ignore next */
+    super(
+      /* eslint-disable-next-line */
+      STATUS_CODES.HTTP_CODE_451 as number,
+      /* eslint-disable-next-line */
+      message ??
+        /* eslint-disable-next-line */
+        String(getStatusDescription(STATUS_CODES.HTTP_CODE_451)),
+      details,
+      ...args,
+    );
+    nameError(
+      this,
+      "UnavailableForLegalReasonsError",
+      UnavailableForLegalReasonsError,
+      new.target,
+    );
+  }
 }
 /**
  * Creates a new instance of the KitHttpError class with a status code of 500, Internal Server Error.
@@ -1616,26 +1585,26 @@ export class UnavailableForLegalReasonsError extends KitHttpError {
  * ```
  */
 export class InternalServerError extends KitHttpError {
-    /**
-     * Creates a new instance of the InternalServerError class.
-     * @param {string} [message] - The error message. Defaults to "Internal Server Error" if not provided.
-     * @param {any} [details] - Additional error details.
-     * @param {...any} args - Additional arguments to pass to the formatter function.
-     */
-    constructor(message?: string, details?: unknown, ...args: unknown[]) {
-        /* istanbul ignore next */
-        super(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_500 as number,
-            /* eslint-disable-next-line */
-            message ??
-                /* eslint-disable-next-line */
-                String(getStatusDescription(STATUS_CODES.HTTP_CODE_500)),
-            details,
-            ...args
-        );
-        nameError(this, "InternalServerError", InternalServerError, new.target);
-    }
+  /**
+   * Creates a new instance of the InternalServerError class.
+   * @param {string} [message] - The error message. Defaults to "Internal Server Error" if not provided.
+   * @param {any} [details] - Additional error details.
+   * @param {...any} args - Additional arguments to pass to the formatter function.
+   */
+  constructor(message?: string, details?: unknown, ...args: unknown[]) {
+    /* istanbul ignore next */
+    super(
+      /* eslint-disable-next-line */
+      STATUS_CODES.HTTP_CODE_500 as number,
+      /* eslint-disable-next-line */
+      message ??
+        /* eslint-disable-next-line */
+        String(getStatusDescription(STATUS_CODES.HTTP_CODE_500)),
+      details,
+      ...args,
+    );
+    nameError(this, "InternalServerError", InternalServerError, new.target);
+  }
 }
 /**
  * Creates a new instance of the KitHttpError class with a status code of 501, Not Implemented.
@@ -1647,26 +1616,26 @@ export class InternalServerError extends KitHttpError {
  * ```
  */
 export class NotImplementedError extends KitHttpError {
-    /**
-     * Creates a new instance of the NotImplementedError class.
-     * @param {string} [message] - The error message. Defaults to "Not Implemented" if not provided.
-     * @param {any} [details] - Additional error details.
-     * @param {...any} args - Additional arguments to pass to the formatter function.
-     */
-    constructor(message?: string, details?: unknown, ...args: unknown[]) {
-        /* istanbul ignore next */
-        super(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_501 as number,
-            /* eslint-disable-next-line */
-            message ??
-                /* eslint-disable-next-line */
-                String(getStatusDescription(STATUS_CODES.HTTP_CODE_501)),
-            details,
-            ...args
-        );
-        nameError(this, "NotImplementedError", NotImplementedError, new.target);
-    }
+  /**
+   * Creates a new instance of the NotImplementedError class.
+   * @param {string} [message] - The error message. Defaults to "Not Implemented" if not provided.
+   * @param {any} [details] - Additional error details.
+   * @param {...any} args - Additional arguments to pass to the formatter function.
+   */
+  constructor(message?: string, details?: unknown, ...args: unknown[]) {
+    /* istanbul ignore next */
+    super(
+      /* eslint-disable-next-line */
+      STATUS_CODES.HTTP_CODE_501 as number,
+      /* eslint-disable-next-line */
+      message ??
+        /* eslint-disable-next-line */
+        String(getStatusDescription(STATUS_CODES.HTTP_CODE_501)),
+      details,
+      ...args,
+    );
+    nameError(this, "NotImplementedError", NotImplementedError, new.target);
+  }
 }
 /**
  * Creates a new instance of the KitHttpError class with a status code of 502, Bad Gateway.
@@ -1678,26 +1647,26 @@ export class NotImplementedError extends KitHttpError {
  * ```
  */
 export class BadGatewayError extends KitHttpError {
-    /**
-     * Creates a new instance of the BadGatewayError class.
-     * @param {string} [message] - The error message. Defaults to "Bad Gateway" if not provided.
-     * @param {any} [details] - Additional error details.
-     * @param {...any} args - Additional arguments to pass to the formatter function.
-     */
-    constructor(message?: string, details?: unknown, ...args: unknown[]) {
-        /* istanbul ignore next */
-        super(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_502 as number,
-            /* eslint-disable-next-line */
-            message ??
-                /* eslint-disable-next-line */
-                String(getStatusDescription(STATUS_CODES.HTTP_CODE_502)),
-            details,
-            ...args
-        );
-        nameError(this, "BadGatewayError", BadGatewayError, new.target);
-    }
+  /**
+   * Creates a new instance of the BadGatewayError class.
+   * @param {string} [message] - The error message. Defaults to "Bad Gateway" if not provided.
+   * @param {any} [details] - Additional error details.
+   * @param {...any} args - Additional arguments to pass to the formatter function.
+   */
+  constructor(message?: string, details?: unknown, ...args: unknown[]) {
+    /* istanbul ignore next */
+    super(
+      /* eslint-disable-next-line */
+      STATUS_CODES.HTTP_CODE_502 as number,
+      /* eslint-disable-next-line */
+      message ??
+        /* eslint-disable-next-line */
+        String(getStatusDescription(STATUS_CODES.HTTP_CODE_502)),
+      details,
+      ...args,
+    );
+    nameError(this, "BadGatewayError", BadGatewayError, new.target);
+  }
 }
 /**
  * Creates a new instance of the KitHttpError class with a status code of 503, Service Unavailable.
@@ -1709,31 +1678,31 @@ export class BadGatewayError extends KitHttpError {
  * ```
  */
 export class ServiceUnavailableError extends KitHttpError {
-    /**
-     * Creates a new instance of the ServiceUnavailableError class.
-     * @param {string} [message] - The error message. Defaults to "Service Unavailable" if not provided.
-     * @param {any} [details] - Additional error details.
-     * @param {...any} args - Additional arguments to pass to the formatter function.
-     */
-    constructor(message?: string, details?: unknown, ...args: unknown[]) {
-        /* istanbul ignore next */
-        super(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_503 as number,
-            /* eslint-disable-next-line */
-            message ??
-                /* eslint-disable-next-line */
-                String(getStatusDescription(STATUS_CODES.HTTP_CODE_503)),
-            details,
-            ...args
-        );
-        nameError(
-            this,
-            "ServiceUnavailableError",
-            ServiceUnavailableError,
-            new.target
-        );
-    }
+  /**
+   * Creates a new instance of the ServiceUnavailableError class.
+   * @param {string} [message] - The error message. Defaults to "Service Unavailable" if not provided.
+   * @param {any} [details] - Additional error details.
+   * @param {...any} args - Additional arguments to pass to the formatter function.
+   */
+  constructor(message?: string, details?: unknown, ...args: unknown[]) {
+    /* istanbul ignore next */
+    super(
+      /* eslint-disable-next-line */
+      STATUS_CODES.HTTP_CODE_503 as number,
+      /* eslint-disable-next-line */
+      message ??
+        /* eslint-disable-next-line */
+        String(getStatusDescription(STATUS_CODES.HTTP_CODE_503)),
+      details,
+      ...args,
+    );
+    nameError(
+      this,
+      "ServiceUnavailableError",
+      ServiceUnavailableError,
+      new.target,
+    );
+  }
 }
 /**
  * Creates a new instance of the KitHttpError class with a status code of 504, Gateway Timeout.
@@ -1745,26 +1714,26 @@ export class ServiceUnavailableError extends KitHttpError {
  * ```
  */
 export class GatewayTimeoutError extends KitHttpError {
-    /**
-     * Creates a new instance of the GatewayTimeoutError class.
-     * @param {string} [message] - The error message. Defaults to "Gateway Timeout" if not provided.
-     * @param {any} [details] - Additional error details.
-     * @param {...any} args - Additional arguments to pass to the formatter function.
-     */
-    constructor(message?: string, details?: unknown, ...args: unknown[]) {
-        /* istanbul ignore next */
-        super(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_504 as number,
-            /* eslint-disable-next-line */
-            message ??
-                /* eslint-disable-next-line */
-                String(getStatusDescription(STATUS_CODES.HTTP_CODE_504)),
-            details,
-            ...args
-        );
-        nameError(this, "GatewayTimeoutError", GatewayTimeoutError, new.target);
-    }
+  /**
+   * Creates a new instance of the GatewayTimeoutError class.
+   * @param {string} [message] - The error message. Defaults to "Gateway Timeout" if not provided.
+   * @param {any} [details] - Additional error details.
+   * @param {...any} args - Additional arguments to pass to the formatter function.
+   */
+  constructor(message?: string, details?: unknown, ...args: unknown[]) {
+    /* istanbul ignore next */
+    super(
+      /* eslint-disable-next-line */
+      STATUS_CODES.HTTP_CODE_504 as number,
+      /* eslint-disable-next-line */
+      message ??
+        /* eslint-disable-next-line */
+        String(getStatusDescription(STATUS_CODES.HTTP_CODE_504)),
+      details,
+      ...args,
+    );
+    nameError(this, "GatewayTimeoutError", GatewayTimeoutError, new.target);
+  }
 }
 /**
  * Creates a new instance of the KitHttpError class with a status code of 505, HTTP Version Not Supported.
@@ -1776,31 +1745,31 @@ export class GatewayTimeoutError extends KitHttpError {
  * ```
  */
 export class HttpVersionNotSupportedError extends KitHttpError {
-    /**
-     * Creates a new instance of the HttpVersionNotSupportedError class.
-     * @param {string} [message] - The error message. Defaults to "HTTP Version Not Supported" if not provided.
-     * @param {any} [details] - Additional error details.
-     * @param {...any} args - Additional arguments to pass to the formatter function.
-     */
-    constructor(message?: string, details?: unknown, ...args: unknown[]) {
-        /* istanbul ignore next */
-        super(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_505 as number,
-            /* eslint-disable-next-line */
-            message ??
-                /* eslint-disable-next-line */
-                String(getStatusDescription(STATUS_CODES.HTTP_CODE_505)),
-            details,
-            ...args
-        );
-        nameError(
-            this,
-            "HttpVersionNotSupportedError",
-            HttpVersionNotSupportedError,
-            new.target
-        );
-    }
+  /**
+   * Creates a new instance of the HttpVersionNotSupportedError class.
+   * @param {string} [message] - The error message. Defaults to "HTTP Version Not Supported" if not provided.
+   * @param {any} [details] - Additional error details.
+   * @param {...any} args - Additional arguments to pass to the formatter function.
+   */
+  constructor(message?: string, details?: unknown, ...args: unknown[]) {
+    /* istanbul ignore next */
+    super(
+      /* eslint-disable-next-line */
+      STATUS_CODES.HTTP_CODE_505 as number,
+      /* eslint-disable-next-line */
+      message ??
+        /* eslint-disable-next-line */
+        String(getStatusDescription(STATUS_CODES.HTTP_CODE_505)),
+      details,
+      ...args,
+    );
+    nameError(
+      this,
+      "HttpVersionNotSupportedError",
+      HttpVersionNotSupportedError,
+      new.target,
+    );
+  }
 }
 /**
  * Creates a new instance of the KitHttpError class with a status code of 506, Variant Also Negotiates.
@@ -1812,31 +1781,31 @@ export class HttpVersionNotSupportedError extends KitHttpError {
  * ```
  */
 export class VariantAlsoNegotiatesError extends KitHttpError {
-    /**
-     * Creates a new instance of the VariantAlsoNegotiatesError class.
-     * @param {string} [message] - The error message. Defaults to "Variant Also Negotiates" if not provided.
-     * @param {any} [details] - Additional error details.
-     * @param {...any} args - Additional arguments to pass to the formatter function.
-     */
-    constructor(message?: string, details?: unknown, ...args: unknown[]) {
-        /* istanbul ignore next */
-        super(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_506 as number,
-            /* eslint-disable-next-line */
-            message ??
-                /* eslint-disable-next-line */
-                String(getStatusDescription(STATUS_CODES.HTTP_CODE_506)),
-            details,
-            ...args
-        );
-        nameError(
-            this,
-            "VariantAlsoNegotiatesError",
-            VariantAlsoNegotiatesError,
-            new.target
-        );
-    }
+  /**
+   * Creates a new instance of the VariantAlsoNegotiatesError class.
+   * @param {string} [message] - The error message. Defaults to "Variant Also Negotiates" if not provided.
+   * @param {any} [details] - Additional error details.
+   * @param {...any} args - Additional arguments to pass to the formatter function.
+   */
+  constructor(message?: string, details?: unknown, ...args: unknown[]) {
+    /* istanbul ignore next */
+    super(
+      /* eslint-disable-next-line */
+      STATUS_CODES.HTTP_CODE_506 as number,
+      /* eslint-disable-next-line */
+      message ??
+        /* eslint-disable-next-line */
+        String(getStatusDescription(STATUS_CODES.HTTP_CODE_506)),
+      details,
+      ...args,
+    );
+    nameError(
+      this,
+      "VariantAlsoNegotiatesError",
+      VariantAlsoNegotiatesError,
+      new.target,
+    );
+  }
 }
 /**
  * Creates a new instance of the KitHttpError class with a status code of 507, Insufficient Storage.
@@ -1848,31 +1817,31 @@ export class VariantAlsoNegotiatesError extends KitHttpError {
  * ```
  */
 export class InsufficientStorageError extends KitHttpError {
-    /**
-     * Creates a new instance of the InsufficientStorageError class.
-     * @param {string} [message] - The error message. Defaults to "Insufficient Storage" if not provided.
-     * @param {any} [details] - Additional error details.
-     * @param {...any} args - Additional arguments to pass to the formatter function.
-     */
-    constructor(message?: string, details?: unknown, ...args: unknown[]) {
-        /* istanbul ignore next */
-        super(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_507 as number,
-            /* eslint-disable-next-line */
-            message ??
-                /* eslint-disable-next-line */
-                String(getStatusDescription(STATUS_CODES.HTTP_CODE_507)),
-            details,
-            ...args
-        );
-        nameError(
-            this,
-            "InsufficientStorageError",
-            InsufficientStorageError,
-            new.target
-        );
-    }
+  /**
+   * Creates a new instance of the InsufficientStorageError class.
+   * @param {string} [message] - The error message. Defaults to "Insufficient Storage" if not provided.
+   * @param {any} [details] - Additional error details.
+   * @param {...any} args - Additional arguments to pass to the formatter function.
+   */
+  constructor(message?: string, details?: unknown, ...args: unknown[]) {
+    /* istanbul ignore next */
+    super(
+      /* eslint-disable-next-line */
+      STATUS_CODES.HTTP_CODE_507 as number,
+      /* eslint-disable-next-line */
+      message ??
+        /* eslint-disable-next-line */
+        String(getStatusDescription(STATUS_CODES.HTTP_CODE_507)),
+      details,
+      ...args,
+    );
+    nameError(
+      this,
+      "InsufficientStorageError",
+      InsufficientStorageError,
+      new.target,
+    );
+  }
 }
 /**
  * Creates a new instance of the KitHttpError class with a status code of 508, Loop Detected.
@@ -1884,26 +1853,26 @@ export class InsufficientStorageError extends KitHttpError {
  * ```
  */
 export class LoopDetectedError extends KitHttpError {
-    /**
-     * Creates a new instance of the LoopDetectedError class.
-     * @param {string} [message] - The error message. Defaults to "Loop Detected" if not provided.
-     * @param {any} [details] - Additional error details.
-     * @param {...any} args - Additional arguments to pass to the formatter function.
-     */
-    constructor(message?: string, details?: unknown, ...args: unknown[]) {
-        /* istanbul ignore next */
-        super(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_508 as number,
-            /* eslint-disable-next-line */
-            message ??
-                /* eslint-disable-next-line */
-                String(getStatusDescription(STATUS_CODES.HTTP_CODE_508)),
-            details,
-            ...args
-        );
-        nameError(this, "LoopDetectedError", LoopDetectedError, new.target);
-    }
+  /**
+   * Creates a new instance of the LoopDetectedError class.
+   * @param {string} [message] - The error message. Defaults to "Loop Detected" if not provided.
+   * @param {any} [details] - Additional error details.
+   * @param {...any} args - Additional arguments to pass to the formatter function.
+   */
+  constructor(message?: string, details?: unknown, ...args: unknown[]) {
+    /* istanbul ignore next */
+    super(
+      /* eslint-disable-next-line */
+      STATUS_CODES.HTTP_CODE_508 as number,
+      /* eslint-disable-next-line */
+      message ??
+        /* eslint-disable-next-line */
+        String(getStatusDescription(STATUS_CODES.HTTP_CODE_508)),
+      details,
+      ...args,
+    );
+    nameError(this, "LoopDetectedError", LoopDetectedError, new.target);
+  }
 }
 /**
  * Creates a new instance of the KitHttpError class with a status code of 510, Not Extended.
@@ -1915,26 +1884,26 @@ export class LoopDetectedError extends KitHttpError {
  * ```
  */
 export class NotExtendedError extends KitHttpError {
-    /**
-     * Creates a new instance of the NotExtendedError class.
-     * @param {string} [message] - The error message. Defaults to "Not Extended" if not provided.
-     * @param {any} [details] - Additional error details.
-     * @param {...any} args - Additional arguments to pass to the formatter function.
-     */
-    constructor(message?: string, details?: unknown, ...args: unknown[]) {
-        /* istanbul ignore next */
-        super(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_510 as number,
-            /* eslint-disable-next-line */
-            message ??
-                /* eslint-disable-next-line */
-                String(getStatusDescription(STATUS_CODES.HTTP_CODE_510)),
-            details,
-            ...args
-        );
-        nameError(this, "NotExtendedError", NotExtendedError, new.target);
-    }
+  /**
+   * Creates a new instance of the NotExtendedError class.
+   * @param {string} [message] - The error message. Defaults to "Not Extended" if not provided.
+   * @param {any} [details] - Additional error details.
+   * @param {...any} args - Additional arguments to pass to the formatter function.
+   */
+  constructor(message?: string, details?: unknown, ...args: unknown[]) {
+    /* istanbul ignore next */
+    super(
+      /* eslint-disable-next-line */
+      STATUS_CODES.HTTP_CODE_510 as number,
+      /* eslint-disable-next-line */
+      message ??
+        /* eslint-disable-next-line */
+        String(getStatusDescription(STATUS_CODES.HTTP_CODE_510)),
+      details,
+      ...args,
+    );
+    nameError(this, "NotExtendedError", NotExtendedError, new.target);
+  }
 }
 /**
  * Creates a new instance of the KitHttpError class with a status code of 511, Network Authentication Required.
@@ -1946,29 +1915,29 @@ export class NotExtendedError extends KitHttpError {
  * ```
  */
 export class NetworkAuthenticationRequiredError extends KitHttpError {
-    /**
-     * Creates a new instance of the NetworkAuthenticationRequiredError class.
-     * @param {string} [message] - The error message. Defaults to "Network Authentication Required" if not provided.
-     * @param {any} [details] - Additional error details.
-     * @param {...any} args - Additional arguments to pass to the formatter function.
-     */
-    constructor(message?: string, details?: unknown, ...args: unknown[]) {
-        /* istanbul ignore next */
-        super(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_511 as number,
-            /* eslint-disable-next-line */
-            message ??
-                /* eslint-disable-next-line */
-                String(getStatusDescription(STATUS_CODES.HTTP_CODE_511)),
-            details,
-            ...args
-        );
-        nameError(
-            this,
-            "NetworkAuthenticationRequiredError",
-            NetworkAuthenticationRequiredError,
-            new.target
-        );
-    }
+  /**
+   * Creates a new instance of the NetworkAuthenticationRequiredError class.
+   * @param {string} [message] - The error message. Defaults to "Network Authentication Required" if not provided.
+   * @param {any} [details] - Additional error details.
+   * @param {...any} args - Additional arguments to pass to the formatter function.
+   */
+  constructor(message?: string, details?: unknown, ...args: unknown[]) {
+    /* istanbul ignore next */
+    super(
+      /* eslint-disable-next-line */
+      STATUS_CODES.HTTP_CODE_511 as number,
+      /* eslint-disable-next-line */
+      message ??
+        /* eslint-disable-next-line */
+        String(getStatusDescription(STATUS_CODES.HTTP_CODE_511)),
+      details,
+      ...args,
+    );
+    nameError(
+      this,
+      "NetworkAuthenticationRequiredError",
+      NetworkAuthenticationRequiredError,
+      new.target,
+    );
+  }
 }

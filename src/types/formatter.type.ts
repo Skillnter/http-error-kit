@@ -18,15 +18,15 @@
  * ```
  */
 export type IFormatter = (
-    /* eslint-disable-next-line no-unused-vars */
-    statusCode: number,
+  /* eslint-disable-next-line no-unused-vars */
+  statusCode: number,
 
-    /* eslint-disable-next-line no-unused-vars */
-    message: string,
+  /* eslint-disable-next-line no-unused-vars */
+  message: string,
 
-    /* eslint-disable-next-line no-unused-vars */
-    details: unknown,
+  /* eslint-disable-next-line no-unused-vars */
+  details: unknown,
 
-    /* eslint-disable-next-line no-unused-vars */
-    ...args: unknown[]
+  /* eslint-disable-next-line no-unused-vars */
+  ...args: unknown[]
 ) => unknown;

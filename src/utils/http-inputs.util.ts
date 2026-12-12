@@ -13,17 +13,17 @@ import { RESERVED_ERROR_MEMBERS } from "../constants/reserved-error-members.cons
  * @internal
  */
 const assignErrorData = (error: Error, source: object): void => {
-    for (const key of Reflect.ownKeys(source)) {
-        const inherited =
-            key in error && !Object.prototype.hasOwnProperty.call(error, key);
-        if (
-            Object.prototype.propertyIsEnumerable.call(source, key) &&
-            !inherited &&
-            !RESERVED_ERROR_MEMBERS.has(key)
-        ) {
-            Reflect.set(error, key, Reflect.get(source, key));
-        }
+  for (const key of Reflect.ownKeys(source)) {
+    const inherited =
+      key in error && !Object.prototype.hasOwnProperty.call(error, key);
+    if (
+      Object.prototype.propertyIsEnumerable.call(source, key) &&
+      !inherited &&
+      !RESERVED_ERROR_MEMBERS.has(key)
+    ) {
+      Reflect.set(error, key, Reflect.get(source, key));
     }
+  }
 };
 
 /**
@@ -43,31 +43,26 @@ const assignErrorData = (error: Error, source: object): void => {
  * @internal
  */
 export const applyHttpInputs = (
-    error: Error & Record<string, unknown>,
-    formatter: IFormatter | undefined,
-    statusCode: number,
-    message: string,
-    details: unknown,
-    args: unknown[]
+  error: Error & Record<string, unknown>,
+  formatter: IFormatter | undefined,
+  statusCode: number,
+  message: string,
+  details: unknown,
+  args: unknown[],
 ): void => {
-    if (formatter) {
-        const output: unknown = formatter(
-            statusCode,
-            message,
-            details,
-            ...args
-        );
-        if (typeof output === "object" && output !== null) {
-            assignErrorData(error, output);
-        }
-    } else {
-        error.details = details;
-        for (const arg of args) {
-            if (typeof arg === "object" && arg !== null) {
-                assignErrorData(error, arg);
-            }
-        }
+  if (formatter) {
+    const output: unknown = formatter(statusCode, message, details, ...args);
+    if (typeof output === "object" && output !== null) {
+      assignErrorData(error, output);
     }
-    error.statusCode = statusCode;
-    error.message = message;
+  } else {
+    error.details = details;
+    for (const arg of args) {
+      if (typeof arg === "object" && arg !== null) {
+        assignErrorData(error, arg);
+      }
+    }
+  }
+  error.statusCode = statusCode;
+  error.message = message;
 };

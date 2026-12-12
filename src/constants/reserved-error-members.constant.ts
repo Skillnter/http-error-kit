@@ -7,16 +7,16 @@
  * @internal
  */
 export const RESERVED_ERROR_MEMBERS: ReadonlySet<PropertyKey> = new Set([
-    "rawInputs",
-    "instanceFormatter",
-    "headers",
-    "name",
-    "toJSON",
-    "toResponse",
-    "setHeader",
-    "setHeaders",
-    "setFormatter",
-    "getInputs",
-    "constructor",
-    "__proto__",
+  "rawInputs",
+  "instanceFormatter",
+  "headers",
+  "name",
+  "toJSON",
+  "toResponse",
+  "setHeader",
+  "setHeaders",
+  "setFormatter",
+  "getInputs",
+  "constructor",
+  "__proto__",
 ]);

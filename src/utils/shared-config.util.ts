@@ -9,13 +9,13 @@ import { IKitSharedConfig } from "../interfaces/kit-shared-config.interface";
  * @internal
  */
 export const sharedConfig = (): IKitSharedConfig => {
-    const holder = globalThis as unknown as {
-        [SHARED_CONFIG_KEY]?: IKitSharedConfig;
-    };
-    let config = holder[SHARED_CONFIG_KEY];
-    if (!config) {
-        config = { formatter: undefined, useKitHttpErrors: false };
-        holder[SHARED_CONFIG_KEY] = config;
-    }
-    return config;
+  const holder = globalThis as unknown as {
+    [SHARED_CONFIG_KEY]?: IKitSharedConfig;
+  };
+  let config = holder[SHARED_CONFIG_KEY];
+  if (!config) {
+    config = { formatter: undefined, useKitHttpErrors: false };
+    holder[SHARED_CONFIG_KEY] = config;
+  }
+  return config;
 };

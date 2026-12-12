@@ -1,6 +1,6 @@
 import {
-    CODES as STATUS_CODES,
-    getStatusDescription,
+  CODES as STATUS_CODES,
+  getStatusDescription,
 } from "http-response-status-code";
 import { IRawInput } from "./interfaces/input.interface";
 import { KIT_ERROR_BRAND } from "./constants/kit-error-brand.constant";
@@ -18,138 +18,133 @@ import { toFetchResponse } from "./utils/fetch-response.util";
  * ```
  */
 export class KitGeneralError extends Error {
-    /**
-     * The HTTP status code associated with the error.
-     * @type {number}
-     */
-    statusCode: number;
+  /**
+   * The HTTP status code associated with the error.
+   * @type {number}
+   */
+  statusCode: number;
 
-    /**
-     * A human-readable error message.
-     * @type {string}
-     */
-    message: string;
+  /**
+   * A human-readable error message.
+   * @type {string}
+   */
+  message: string;
 
-    /**
-     * Additional details about the error, if any.
-     * @type {*}
-     */
-    details: unknown;
+  /**
+   * Additional details about the error, if any.
+   * @type {*}
+   */
+  details: unknown;
 
-    /**
-     * HTTP response headers associated with this error (e.g. WWW-Authenticate, Retry-After).
-     * @type {Record<string, string> | undefined}
-     */
-    headers?: Record<string, string>;
+  /**
+   * HTTP response headers associated with this error (e.g. WWW-Authenticate, Retry-After).
+   * @type {Record<string, string> | undefined}
+   */
+  headers?: Record<string, string>;
 
-    /**
-     * The raw input data associated with this instance.
-     * @private
-     * @type {IRawInput}
-     */
-    private rawInputs: IRawInput;
+  /**
+   * The raw input data associated with this instance.
+   * @private
+   * @type {IRawInput}
+   */
+  private rawInputs: IRawInput;
 
-    /**
-     * Brand shared by every build and copy of http-error-kit, so `isKitGeneralError()`
-     * recognises this error even where `instanceof KitGeneralError` fails (an error
-     * created by the ES module build and checked by the CommonJS build, or the reverse).
-     * @internal
-     */
-    get [KIT_ERROR_BRAND](): "general" {
-        return "general";
+  /**
+   * Brand shared by every build and copy of http-error-kit, so `isKitGeneralError()`
+   * recognises this error even where `instanceof KitGeneralError` fails (an error
+   * created by the ES module build and checked by the CommonJS build, or the reverse).
+   * @internal
+   */
+  get [KIT_ERROR_BRAND](): "general" {
+    return "general";
+  }
+
+  /**
+   * Initializes a new instance of the KitGeneralError class.
+   * @param {number} statusCode - The HTTP status code associated with the error.
+   * @param {string} message - A human-readable error message.
+   * @param {*} details - Additional details about the error, if any.
+   */
+  constructor(statusCode: number, message: string, details?: unknown) {
+    /* istanbul ignore next */
+    super(message);
+    this.statusCode = statusCode;
+    this.message = String(message);
+    this.details = details;
+    this.rawInputs = { statusCode, message, details, args: [] };
+    Object.setPrototypeOf(this, new.target.prototype);
+    nameError(this, "KitGeneralError", KitGeneralError, new.target);
+  }
+
+  /**
+   * Returns the raw input data associated with this instance.
+   * @returns {IRawInput} The raw input data associated with this instance.
+   */
+  getInputs() {
+    return this.rawInputs;
+  }
+
+  /**
+   * Returns a JSON-compatible object representation of this instance.
+   * @returns {{statusCode: number, message: string, details: unknown}} A JSON-compatible object representation of this instance.
+   */
+  toJSON() {
+    return {
+      statusCode: this.statusCode,
+      message: this.message,
+      details: this.details,
+    };
+  }
+
+  /**
+   * Sets a response header for this error instance.
+   *
+   * @param {string} name - The header field name.
+   * @param {string} value - The header field value.
+   * @returns {this} The current instance for method chaining.
+   *
+   * @example
+   * ```typescript
+   * throw new UnauthorizedError("Session expired")
+   *     .setHeader("WWW-Authenticate", 'Bearer error="token_expired"');
+   * ```
+   */
+  setHeader(name: string, value: string): this {
+    return this.setHeaders({ [name]: value });
+  }
+
+  /**
+   * Sets multiple response headers for this error instance.
+   *
+   * @param {Record<string, string>} headers - An object containing key-value pairs of headers.
+   * @returns {this} The current instance for method chaining.
+   */
+  setHeaders(headers: Record<string, string>): this {
+    if (!this.headers) {
+      this.headers = {};
     }
+    Object.assign(this.headers, headers);
+    return this;
+  }
 
-    /**
-     * Initializes a new instance of the KitGeneralError class.
-     * @param {number} statusCode - The HTTP status code associated with the error.
-     * @param {string} message - A human-readable error message.
-     * @param {*} details - Additional details about the error, if any.
-     */
-    constructor(statusCode: number, message: string, details?: unknown) {
-        /* istanbul ignore next */
-        super(message);
-        this.statusCode = statusCode;
-        this.message = String(message);
-        this.details = details;
-        this.rawInputs = { statusCode, message, details, args: [] };
-        Object.setPrototypeOf(this, new.target.prototype);
-        nameError(this, "KitGeneralError", KitGeneralError, new.target);
-    }
-
-    /**
-     * Returns the raw input data associated with this instance.
-     * @returns {IRawInput} The raw input data associated with this instance.
-     */
-    getInputs() {
-        return this.rawInputs;
-    }
-
-    /**
-     * Returns a JSON-compatible object representation of this instance.
-     * @returns {{statusCode: number, message: string, details: unknown}} A JSON-compatible object representation of this instance.
-     */
-    toJSON() {
-        return {
-            statusCode: this.statusCode,
-            message: this.message,
-            details: this.details,
-        };
-    }
-
-    /**
-     * Sets a response header for this error instance.
-     *
-     * @param {string} name - The header field name.
-     * @param {string} value - The header field value.
-     * @returns {this} The current instance for method chaining.
-     *
-     * @example
-     * ```typescript
-     * throw new UnauthorizedError("Session expired")
-     *     .setHeader("WWW-Authenticate", 'Bearer error="token_expired"');
-     * ```
-     */
-    setHeader(name: string, value: string): this {
-        return this.setHeaders({ [name]: value });
-    }
-
-    /**
-     * Sets multiple response headers for this error instance.
-     *
-     * @param {Record<string, string>} headers - An object containing key-value pairs of headers.
-     * @returns {this} The current instance for method chaining.
-     */
-    setHeaders(headers: Record<string, string>): this {
-        if (!this.headers) {
-            this.headers = {};
-        }
-        Object.assign(this.headers, headers);
-        return this;
-    }
-
-    /**
-     * Converts this error instance into a WHATWG standard Fetch Response object.
-     * Compatible with Next.js App Router, Cloudflare Workers, Hono, Bun, and modern Node.js runtimes.
-     *
-     * @param {ResponseInit} [init] - Optional ResponseInit configuration to override or supplement the response.
-     * @returns {Response} A Fetch API Response instance containing the serialized error body and HTTP status.
-     *
-     * @example
-     * ```typescript
-     * export async function GET() {
-     *     const err = new NotFoundError("Resource not found");
-     *     return err.toResponse();
-     * }
-     * ```
-     */
-    toResponse(init?: ResponseInit): Response {
-        return toFetchResponse(
-            this.toJSON(),
-            this.statusCode,
-            this.headers,
-            init
-        );
-    }
+  /**
+   * Converts this error instance into a WHATWG standard Fetch Response object.
+   * Compatible with Next.js App Router, Cloudflare Workers, Hono, Bun, and modern Node.js runtimes.
+   *
+   * @param {ResponseInit} [init] - Optional ResponseInit configuration to override or supplement the response.
+   * @returns {Response} A Fetch API Response instance containing the serialized error body and HTTP status.
+   *
+   * @example
+   * ```typescript
+   * export async function GET() {
+   *     const err = new NotFoundError("Resource not found");
+   *     return err.toResponse();
+   * }
+   * ```
+   */
+  toResponse(init?: ResponseInit): Response {
+    return toFetchResponse(this.toJSON(), this.statusCode, this.headers, init);
+  }
 }
 
 // Root-class errors (`new NotFoundError()` from "http-error-kit") created while no
@@ -175,20 +170,20 @@ acceptDynamicKind(KitGeneralError, "general");
  * ```
  */
 export const isKitGeneralError = (error: unknown): error is KitGeneralError => {
-    // A branded error (2.x, from any build or copy) is decided by its brand alone.
-    const kind = kitErrorKind(error);
-    if (kind !== undefined) {
-        return kind === "general";
-    }
-    // Unbranded: this copy's classes, or the shape of an error created by 1.x.
-    return (
-        error instanceof KitGeneralError ||
-        (error instanceof Error &&
-            typeof (error as KitGeneralError).getInputs === "function" &&
-            typeof (error as KitGeneralError).toJSON === "function" &&
-            !("setFormatter" in error) &&
-            typeof (error as KitGeneralError).statusCode === "number")
-    );
+  // A branded error (2.x, from any build or copy) is decided by its brand alone.
+  const kind = kitErrorKind(error);
+  if (kind !== undefined) {
+    return kind === "general";
+  }
+  // Unbranded: this copy's classes, or the shape of an error created by 1.x.
+  return (
+    error instanceof KitGeneralError ||
+    (error instanceof Error &&
+      typeof (error as KitGeneralError).getInputs === "function" &&
+      typeof (error as KitGeneralError).toJSON === "function" &&
+      !("setFormatter" in error) &&
+      typeof (error as KitGeneralError).statusCode === "number")
+  );
 };
 
 /**
@@ -201,26 +196,26 @@ export const isKitGeneralError = (error: unknown): error is KitGeneralError => {
  * ```
  */
 export class BadRequestError extends KitGeneralError {
-    /**
-     * Initializes a new instance of the BadRequestError class.
-     * @param {string} [message] - The error message. Defaults to the HTTP status code description for 400.
-     * @param {unknown} [details] - Additional error details.
-     */
-    constructor(message?: string, details?: unknown) {
-        /* eslint-disable-next-line */
-        message =
-            message ??
-            /* eslint-disable-next-line */
-            String(getStatusDescription(STATUS_CODES.HTTP_CODE_400));
-        /* istanbul ignore next */
-        super(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_400 as number,
-            message,
-            details
-        );
-        nameError(this, "BadRequestError", BadRequestError, new.target);
-    }
+  /**
+   * Initializes a new instance of the BadRequestError class.
+   * @param {string} [message] - The error message. Defaults to the HTTP status code description for 400.
+   * @param {unknown} [details] - Additional error details.
+   */
+  constructor(message?: string, details?: unknown) {
+    /* eslint-disable-next-line */
+    message =
+      message ??
+      /* eslint-disable-next-line */
+      String(getStatusDescription(STATUS_CODES.HTTP_CODE_400));
+    /* istanbul ignore next */
+    super(
+      /* eslint-disable-next-line */
+      STATUS_CODES.HTTP_CODE_400 as number,
+      message,
+      details,
+    );
+    nameError(this, "BadRequestError", BadRequestError, new.target);
+  }
 }
 
 /**
@@ -233,26 +228,26 @@ export class BadRequestError extends KitGeneralError {
  * ```
  */
 export class UnauthorizedError extends KitGeneralError {
-    /**
-     * Initializes a new instance of the UnauthorizedError class.
-     * @param {string} [message] - The error message. Defaults to the HTTP status code description for 401.
-     * @param {unknown} [details] - Additional error details.
-     */
-    constructor(message?: string, details?: unknown) {
-        /* eslint-disable-next-line */
-        message =
-            message ??
-            /* eslint-disable-next-line */
-            String(getStatusDescription(STATUS_CODES.HTTP_CODE_401));
-        /* istanbul ignore next */
-        super(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_401 as number,
-            message,
-            details
-        );
-        nameError(this, "UnauthorizedError", UnauthorizedError, new.target);
-    }
+  /**
+   * Initializes a new instance of the UnauthorizedError class.
+   * @param {string} [message] - The error message. Defaults to the HTTP status code description for 401.
+   * @param {unknown} [details] - Additional error details.
+   */
+  constructor(message?: string, details?: unknown) {
+    /* eslint-disable-next-line */
+    message =
+      message ??
+      /* eslint-disable-next-line */
+      String(getStatusDescription(STATUS_CODES.HTTP_CODE_401));
+    /* istanbul ignore next */
+    super(
+      /* eslint-disable-next-line */
+      STATUS_CODES.HTTP_CODE_401 as number,
+      message,
+      details,
+    );
+    nameError(this, "UnauthorizedError", UnauthorizedError, new.target);
+  }
 }
 
 /**
@@ -265,31 +260,26 @@ export class UnauthorizedError extends KitGeneralError {
  * ```
  */
 export class PaymentRequiredError extends KitGeneralError {
-    /**
-     * Initializes a new instance of the PaymentRequiredError class.
-     * @param {string} [message] - The error message. Defaults to the HTTP status code description for 402.
-     * @param {unknown} [details] - Additional error details.
-     */
-    constructor(message?: string, details?: unknown) {
-        /* eslint-disable-next-line */
-        message =
-            message ??
-            /* eslint-disable-next-line */
-            String(getStatusDescription(STATUS_CODES.HTTP_CODE_402));
-        /* istanbul ignore next */
-        super(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_402 as number,
-            message,
-            details
-        );
-        nameError(
-            this,
-            "PaymentRequiredError",
-            PaymentRequiredError,
-            new.target
-        );
-    }
+  /**
+   * Initializes a new instance of the PaymentRequiredError class.
+   * @param {string} [message] - The error message. Defaults to the HTTP status code description for 402.
+   * @param {unknown} [details] - Additional error details.
+   */
+  constructor(message?: string, details?: unknown) {
+    /* eslint-disable-next-line */
+    message =
+      message ??
+      /* eslint-disable-next-line */
+      String(getStatusDescription(STATUS_CODES.HTTP_CODE_402));
+    /* istanbul ignore next */
+    super(
+      /* eslint-disable-next-line */
+      STATUS_CODES.HTTP_CODE_402 as number,
+      message,
+      details,
+    );
+    nameError(this, "PaymentRequiredError", PaymentRequiredError, new.target);
+  }
 }
 
 /**
@@ -302,26 +292,26 @@ export class PaymentRequiredError extends KitGeneralError {
  * ```
  */
 export class ForbiddenError extends KitGeneralError {
-    /**
-     * Initializes a new instance of the ForbiddenError class.
-     * @param {string} [message] - The error message. Defaults to the HTTP status code description for 403.
-     * @param {unknown} [details] - Additional error details.
-     */
-    constructor(message?: string, details?: unknown) {
-        /* eslint-disable-next-line */
-        message =
-            message ??
-            /* eslint-disable-next-line */
-            String(getStatusDescription(STATUS_CODES.HTTP_CODE_403));
-        /* istanbul ignore next */
-        super(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_403 as number,
-            message,
-            details
-        );
-        nameError(this, "ForbiddenError", ForbiddenError, new.target);
-    }
+  /**
+   * Initializes a new instance of the ForbiddenError class.
+   * @param {string} [message] - The error message. Defaults to the HTTP status code description for 403.
+   * @param {unknown} [details] - Additional error details.
+   */
+  constructor(message?: string, details?: unknown) {
+    /* eslint-disable-next-line */
+    message =
+      message ??
+      /* eslint-disable-next-line */
+      String(getStatusDescription(STATUS_CODES.HTTP_CODE_403));
+    /* istanbul ignore next */
+    super(
+      /* eslint-disable-next-line */
+      STATUS_CODES.HTTP_CODE_403 as number,
+      message,
+      details,
+    );
+    nameError(this, "ForbiddenError", ForbiddenError, new.target);
+  }
 }
 
 /**
@@ -334,26 +324,26 @@ export class ForbiddenError extends KitGeneralError {
  * ```
  */
 export class NotFoundError extends KitGeneralError {
-    /**
-     * Initializes a new instance of the NotFoundError class.
-     * @param {string} [message] - The error message. Defaults to the HTTP status code description for 404.
-     * @param {unknown} [details] - Additional error details.
-     */
-    constructor(message?: string, details?: unknown) {
-        /* eslint-disable-next-line */
-        message =
-            message ??
-            /* eslint-disable-next-line */
-            String(getStatusDescription(STATUS_CODES.HTTP_CODE_404));
-        /* istanbul ignore next */
-        super(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_404 as number,
-            message,
-            details
-        );
-        nameError(this, "NotFoundError", NotFoundError, new.target);
-    }
+  /**
+   * Initializes a new instance of the NotFoundError class.
+   * @param {string} [message] - The error message. Defaults to the HTTP status code description for 404.
+   * @param {unknown} [details] - Additional error details.
+   */
+  constructor(message?: string, details?: unknown) {
+    /* eslint-disable-next-line */
+    message =
+      message ??
+      /* eslint-disable-next-line */
+      String(getStatusDescription(STATUS_CODES.HTTP_CODE_404));
+    /* istanbul ignore next */
+    super(
+      /* eslint-disable-next-line */
+      STATUS_CODES.HTTP_CODE_404 as number,
+      message,
+      details,
+    );
+    nameError(this, "NotFoundError", NotFoundError, new.target);
+  }
 }
 
 /**
@@ -366,31 +356,26 @@ export class NotFoundError extends KitGeneralError {
  * ```
  */
 export class MethodNotAllowedError extends KitGeneralError {
-    /**
-     * Initializes a new instance of the MethodNotAllowedError class.
-     * @param {string} [message] - The error message. Defaults to the HTTP status code description for 405.
-     * @param {unknown} [details] - Additional error details.
-     */
-    constructor(message?: string, details?: unknown) {
-        /* eslint-disable-next-line */
-        message =
-            message ??
-            /* eslint-disable-next-line */
-            String(getStatusDescription(STATUS_CODES.HTTP_CODE_405));
-        /* istanbul ignore next */
-        super(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_405 as number,
-            message,
-            details
-        );
-        nameError(
-            this,
-            "MethodNotAllowedError",
-            MethodNotAllowedError,
-            new.target
-        );
-    }
+  /**
+   * Initializes a new instance of the MethodNotAllowedError class.
+   * @param {string} [message] - The error message. Defaults to the HTTP status code description for 405.
+   * @param {unknown} [details] - Additional error details.
+   */
+  constructor(message?: string, details?: unknown) {
+    /* eslint-disable-next-line */
+    message =
+      message ??
+      /* eslint-disable-next-line */
+      String(getStatusDescription(STATUS_CODES.HTTP_CODE_405));
+    /* istanbul ignore next */
+    super(
+      /* eslint-disable-next-line */
+      STATUS_CODES.HTTP_CODE_405 as number,
+      message,
+      details,
+    );
+    nameError(this, "MethodNotAllowedError", MethodNotAllowedError, new.target);
+  }
 }
 
 /**
@@ -403,26 +388,26 @@ export class MethodNotAllowedError extends KitGeneralError {
  * ```
  */
 export class NotAcceptableError extends KitGeneralError {
-    /**
-     * Initializes a new instance of the NotAcceptableError class.
-     * @param {string} [message] - The error message. Defaults to the HTTP status code description for 406.
-     * @param {unknown} [details] - Additional error details.
-     */
-    constructor(message?: string, details?: unknown) {
-        /* eslint-disable-next-line */
-        message =
-            message ??
-            /* eslint-disable-next-line */
-            String(getStatusDescription(STATUS_CODES.HTTP_CODE_406));
-        /* istanbul ignore next */
-        super(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_406 as number,
-            message,
-            details
-        );
-        nameError(this, "NotAcceptableError", NotAcceptableError, new.target);
-    }
+  /**
+   * Initializes a new instance of the NotAcceptableError class.
+   * @param {string} [message] - The error message. Defaults to the HTTP status code description for 406.
+   * @param {unknown} [details] - Additional error details.
+   */
+  constructor(message?: string, details?: unknown) {
+    /* eslint-disable-next-line */
+    message =
+      message ??
+      /* eslint-disable-next-line */
+      String(getStatusDescription(STATUS_CODES.HTTP_CODE_406));
+    /* istanbul ignore next */
+    super(
+      /* eslint-disable-next-line */
+      STATUS_CODES.HTTP_CODE_406 as number,
+      message,
+      details,
+    );
+    nameError(this, "NotAcceptableError", NotAcceptableError, new.target);
+  }
 }
 
 /**
@@ -435,31 +420,31 @@ export class NotAcceptableError extends KitGeneralError {
  * ```
  */
 export class ProxyAuthenticationRequiredError extends KitGeneralError {
-    /**
-     * Initializes a new instance of the ProxyAuthenticationRequiredError class.
-     * @param {string} [message] - The error message. Defaults to the HTTP status code description for 407.
-     * @param {unknown} [details] - Additional error details.
-     */
-    constructor(message?: string, details?: unknown) {
-        /* eslint-disable-next-line */
-        message =
-            message ??
-            /* eslint-disable-next-line */
-            String(getStatusDescription(STATUS_CODES.HTTP_CODE_407));
-        /* istanbul ignore next */
-        super(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_407 as number,
-            message,
-            details
-        );
-        nameError(
-            this,
-            "ProxyAuthenticationRequiredError",
-            ProxyAuthenticationRequiredError,
-            new.target
-        );
-    }
+  /**
+   * Initializes a new instance of the ProxyAuthenticationRequiredError class.
+   * @param {string} [message] - The error message. Defaults to the HTTP status code description for 407.
+   * @param {unknown} [details] - Additional error details.
+   */
+  constructor(message?: string, details?: unknown) {
+    /* eslint-disable-next-line */
+    message =
+      message ??
+      /* eslint-disable-next-line */
+      String(getStatusDescription(STATUS_CODES.HTTP_CODE_407));
+    /* istanbul ignore next */
+    super(
+      /* eslint-disable-next-line */
+      STATUS_CODES.HTTP_CODE_407 as number,
+      message,
+      details,
+    );
+    nameError(
+      this,
+      "ProxyAuthenticationRequiredError",
+      ProxyAuthenticationRequiredError,
+      new.target,
+    );
+  }
 }
 
 /**
@@ -472,26 +457,26 @@ export class ProxyAuthenticationRequiredError extends KitGeneralError {
  * ```
  */
 export class RequestTimeoutError extends KitGeneralError {
-    /**
-     * Initializes a new instance of the RequestTimeoutError class.
-     * @param {string} [message] - The error message. Defaults to the HTTP status code description for 408.
-     * @param {unknown} [details] - Additional error details.
-     */
-    constructor(message?: string, details?: unknown) {
-        /* eslint-disable-next-line */
-        message =
-            message ??
-            /* eslint-disable-next-line */
-            String(getStatusDescription(STATUS_CODES.HTTP_CODE_408));
-        /* istanbul ignore next */
-        super(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_408 as number,
-            message,
-            details
-        );
-        nameError(this, "RequestTimeoutError", RequestTimeoutError, new.target);
-    }
+  /**
+   * Initializes a new instance of the RequestTimeoutError class.
+   * @param {string} [message] - The error message. Defaults to the HTTP status code description for 408.
+   * @param {unknown} [details] - Additional error details.
+   */
+  constructor(message?: string, details?: unknown) {
+    /* eslint-disable-next-line */
+    message =
+      message ??
+      /* eslint-disable-next-line */
+      String(getStatusDescription(STATUS_CODES.HTTP_CODE_408));
+    /* istanbul ignore next */
+    super(
+      /* eslint-disable-next-line */
+      STATUS_CODES.HTTP_CODE_408 as number,
+      message,
+      details,
+    );
+    nameError(this, "RequestTimeoutError", RequestTimeoutError, new.target);
+  }
 }
 
 /**
@@ -504,26 +489,26 @@ export class RequestTimeoutError extends KitGeneralError {
  * ```
  */
 export class ConflictError extends KitGeneralError {
-    /**
-     * Initializes a new instance of the ConflictError class.
-     * @param {string} [message] - The error message. Defaults to the HTTP status code description for 409.
-     * @param {unknown} [details] - Additional error details.
-     */
-    constructor(message?: string, details?: unknown) {
-        /* eslint-disable-next-line */
-        message =
-            message ??
-            /* eslint-disable-next-line */
-            String(getStatusDescription(STATUS_CODES.HTTP_CODE_409));
-        /* istanbul ignore next */
-        super(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_409 as number,
-            message,
-            details
-        );
-        nameError(this, "ConflictError", ConflictError, new.target);
-    }
+  /**
+   * Initializes a new instance of the ConflictError class.
+   * @param {string} [message] - The error message. Defaults to the HTTP status code description for 409.
+   * @param {unknown} [details] - Additional error details.
+   */
+  constructor(message?: string, details?: unknown) {
+    /* eslint-disable-next-line */
+    message =
+      message ??
+      /* eslint-disable-next-line */
+      String(getStatusDescription(STATUS_CODES.HTTP_CODE_409));
+    /* istanbul ignore next */
+    super(
+      /* eslint-disable-next-line */
+      STATUS_CODES.HTTP_CODE_409 as number,
+      message,
+      details,
+    );
+    nameError(this, "ConflictError", ConflictError, new.target);
+  }
 }
 
 /**
@@ -536,26 +521,26 @@ export class ConflictError extends KitGeneralError {
  * ```
  */
 export class GoneError extends KitGeneralError {
-    /**
-     * Initializes a new instance of the GoneError class.
-     * @param {string} [message] - The error message. Defaults to the HTTP status code description for 410.
-     * @param {unknown} [details] - Additional error details.
-     */
-    constructor(message?: string, details?: unknown) {
-        /* eslint-disable-next-line */
-        message =
-            message ??
-            /* eslint-disable-next-line */
-            String(getStatusDescription(STATUS_CODES.HTTP_CODE_410));
-        /* istanbul ignore next */
-        super(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_410 as number,
-            message,
-            details
-        );
-        nameError(this, "GoneError", GoneError, new.target);
-    }
+  /**
+   * Initializes a new instance of the GoneError class.
+   * @param {string} [message] - The error message. Defaults to the HTTP status code description for 410.
+   * @param {unknown} [details] - Additional error details.
+   */
+  constructor(message?: string, details?: unknown) {
+    /* eslint-disable-next-line */
+    message =
+      message ??
+      /* eslint-disable-next-line */
+      String(getStatusDescription(STATUS_CODES.HTTP_CODE_410));
+    /* istanbul ignore next */
+    super(
+      /* eslint-disable-next-line */
+      STATUS_CODES.HTTP_CODE_410 as number,
+      message,
+      details,
+    );
+    nameError(this, "GoneError", GoneError, new.target);
+  }
 }
 
 /**
@@ -568,26 +553,26 @@ export class GoneError extends KitGeneralError {
  * ```
  */
 export class LengthRequiredError extends KitGeneralError {
-    /**
-     * Initializes a new instance of the LengthRequiredError class.
-     * @param {string} [message] - The error message. Defaults to the HTTP status code description for 411.
-     * @param {unknown} [details] - Additional error details.
-     */
-    constructor(message?: string, details?: unknown) {
-        /* eslint-disable-next-line */
-        message =
-            message ??
-            /* eslint-disable-next-line */
-            String(getStatusDescription(STATUS_CODES.HTTP_CODE_411));
-        /* istanbul ignore next */
-        super(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_411 as number,
-            message,
-            details
-        );
-        nameError(this, "LengthRequiredError", LengthRequiredError, new.target);
-    }
+  /**
+   * Initializes a new instance of the LengthRequiredError class.
+   * @param {string} [message] - The error message. Defaults to the HTTP status code description for 411.
+   * @param {unknown} [details] - Additional error details.
+   */
+  constructor(message?: string, details?: unknown) {
+    /* eslint-disable-next-line */
+    message =
+      message ??
+      /* eslint-disable-next-line */
+      String(getStatusDescription(STATUS_CODES.HTTP_CODE_411));
+    /* istanbul ignore next */
+    super(
+      /* eslint-disable-next-line */
+      STATUS_CODES.HTTP_CODE_411 as number,
+      message,
+      details,
+    );
+    nameError(this, "LengthRequiredError", LengthRequiredError, new.target);
+  }
 }
 
 /**
@@ -600,31 +585,31 @@ export class LengthRequiredError extends KitGeneralError {
  * ```
  */
 export class PreconditionFailedError extends KitGeneralError {
-    /**
-     * Initializes a new instance of the PreconditionFailedError class.
-     * @param {string} [message] - The error message. Defaults to the HTTP status code description for 412.
-     * @param {unknown} [details] - Additional error details.
-     */
-    constructor(message?: string, details?: unknown) {
-        /* eslint-disable-next-line */
-        message =
-            message ??
-            /* eslint-disable-next-line */
-            String(getStatusDescription(STATUS_CODES.HTTP_CODE_412));
-        /* istanbul ignore next */
-        super(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_412 as number,
-            message,
-            details
-        );
-        nameError(
-            this,
-            "PreconditionFailedError",
-            PreconditionFailedError,
-            new.target
-        );
-    }
+  /**
+   * Initializes a new instance of the PreconditionFailedError class.
+   * @param {string} [message] - The error message. Defaults to the HTTP status code description for 412.
+   * @param {unknown} [details] - Additional error details.
+   */
+  constructor(message?: string, details?: unknown) {
+    /* eslint-disable-next-line */
+    message =
+      message ??
+      /* eslint-disable-next-line */
+      String(getStatusDescription(STATUS_CODES.HTTP_CODE_412));
+    /* istanbul ignore next */
+    super(
+      /* eslint-disable-next-line */
+      STATUS_CODES.HTTP_CODE_412 as number,
+      message,
+      details,
+    );
+    nameError(
+      this,
+      "PreconditionFailedError",
+      PreconditionFailedError,
+      new.target,
+    );
+  }
 }
 
 /**
@@ -637,31 +622,26 @@ export class PreconditionFailedError extends KitGeneralError {
  * ```
  */
 export class ContentTooLargeError extends KitGeneralError {
-    /**
-     * Initializes a new instance of the ContentTooLargeError class.
-     * @param {string} [message] - The error message. Defaults to the HTTP status code description for 413.
-     * @param {unknown} [details] - Additional error details.
-     */
-    constructor(message?: string, details?: unknown) {
-        /* eslint-disable-next-line */
-        message =
-            message ??
-            /* eslint-disable-next-line */
-            String(getStatusDescription(STATUS_CODES.HTTP_CODE_413));
-        /* istanbul ignore next */
-        super(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_413 as number,
-            message,
-            details
-        );
-        nameError(
-            this,
-            "ContentTooLargeError",
-            ContentTooLargeError,
-            new.target
-        );
-    }
+  /**
+   * Initializes a new instance of the ContentTooLargeError class.
+   * @param {string} [message] - The error message. Defaults to the HTTP status code description for 413.
+   * @param {unknown} [details] - Additional error details.
+   */
+  constructor(message?: string, details?: unknown) {
+    /* eslint-disable-next-line */
+    message =
+      message ??
+      /* eslint-disable-next-line */
+      String(getStatusDescription(STATUS_CODES.HTTP_CODE_413));
+    /* istanbul ignore next */
+    super(
+      /* eslint-disable-next-line */
+      STATUS_CODES.HTTP_CODE_413 as number,
+      message,
+      details,
+    );
+    nameError(this, "ContentTooLargeError", ContentTooLargeError, new.target);
+  }
 }
 
 /**
@@ -682,26 +662,26 @@ export type RequestTooLongError = ContentTooLargeError;
  * ```
  */
 export class UriTooLongError extends KitGeneralError {
-    /**
-     * Initializes a new instance of the UriTooLongError class.
-     * @param {string} [message] - The error message. Defaults to the HTTP status code description for 414.
-     * @param {unknown} [details] - Additional error details.
-     */
-    constructor(message?: string, details?: unknown) {
-        /* eslint-disable-next-line */
-        message =
-            message ??
-            /* eslint-disable-next-line */
-            String(getStatusDescription(STATUS_CODES.HTTP_CODE_414));
-        /* istanbul ignore next */
-        super(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_414 as number,
-            message,
-            details
-        );
-        nameError(this, "UriTooLongError", UriTooLongError, new.target);
-    }
+  /**
+   * Initializes a new instance of the UriTooLongError class.
+   * @param {string} [message] - The error message. Defaults to the HTTP status code description for 414.
+   * @param {unknown} [details] - Additional error details.
+   */
+  constructor(message?: string, details?: unknown) {
+    /* eslint-disable-next-line */
+    message =
+      message ??
+      /* eslint-disable-next-line */
+      String(getStatusDescription(STATUS_CODES.HTTP_CODE_414));
+    /* istanbul ignore next */
+    super(
+      /* eslint-disable-next-line */
+      STATUS_CODES.HTTP_CODE_414 as number,
+      message,
+      details,
+    );
+    nameError(this, "UriTooLongError", UriTooLongError, new.target);
+  }
 }
 
 /**
@@ -722,31 +702,31 @@ export type RequestUriTooLongError = UriTooLongError;
  * ```
  */
 export class UnsupportedMediaTypeError extends KitGeneralError {
-    /**
-     * Initializes a new instance of the UnsupportedMediaTypeError class.
-     * @param {string} [message] - The error message. Defaults to the HTTP status code description for 415.
-     * @param {unknown} [details] - Additional error details.
-     */
-    constructor(message?: string, details?: unknown) {
-        /* eslint-disable-next-line */
-        message =
-            message ??
-            /* eslint-disable-next-line */
-            String(getStatusDescription(STATUS_CODES.HTTP_CODE_415));
-        /* istanbul ignore next */
-        super(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_415 as number,
-            message,
-            details
-        );
-        nameError(
-            this,
-            "UnsupportedMediaTypeError",
-            UnsupportedMediaTypeError,
-            new.target
-        );
-    }
+  /**
+   * Initializes a new instance of the UnsupportedMediaTypeError class.
+   * @param {string} [message] - The error message. Defaults to the HTTP status code description for 415.
+   * @param {unknown} [details] - Additional error details.
+   */
+  constructor(message?: string, details?: unknown) {
+    /* eslint-disable-next-line */
+    message =
+      message ??
+      /* eslint-disable-next-line */
+      String(getStatusDescription(STATUS_CODES.HTTP_CODE_415));
+    /* istanbul ignore next */
+    super(
+      /* eslint-disable-next-line */
+      STATUS_CODES.HTTP_CODE_415 as number,
+      message,
+      details,
+    );
+    nameError(
+      this,
+      "UnsupportedMediaTypeError",
+      UnsupportedMediaTypeError,
+      new.target,
+    );
+  }
 }
 
 /**
@@ -759,31 +739,31 @@ export class UnsupportedMediaTypeError extends KitGeneralError {
  * ```
  */
 export class RangeNotSatisfiableError extends KitGeneralError {
-    /**
-     * Initializes a new instance of the RangeNotSatisfiableError class.
-     * @param {string} [message] - The error message. Defaults to the HTTP status code description for 416.
-     * @param {unknown} [details] - Additional error details.
-     */
-    constructor(message?: string, details?: unknown) {
-        /* eslint-disable-next-line */
-        message =
-            message ??
-            /* eslint-disable-next-line */
-            String(getStatusDescription(STATUS_CODES.HTTP_CODE_416));
-        /* istanbul ignore next */
-        super(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_416 as number,
-            message,
-            details
-        );
-        nameError(
-            this,
-            "RangeNotSatisfiableError",
-            RangeNotSatisfiableError,
-            new.target
-        );
-    }
+  /**
+   * Initializes a new instance of the RangeNotSatisfiableError class.
+   * @param {string} [message] - The error message. Defaults to the HTTP status code description for 416.
+   * @param {unknown} [details] - Additional error details.
+   */
+  constructor(message?: string, details?: unknown) {
+    /* eslint-disable-next-line */
+    message =
+      message ??
+      /* eslint-disable-next-line */
+      String(getStatusDescription(STATUS_CODES.HTTP_CODE_416));
+    /* istanbul ignore next */
+    super(
+      /* eslint-disable-next-line */
+      STATUS_CODES.HTTP_CODE_416 as number,
+      message,
+      details,
+    );
+    nameError(
+      this,
+      "RangeNotSatisfiableError",
+      RangeNotSatisfiableError,
+      new.target,
+    );
+  }
 }
 
 /**
@@ -804,31 +784,31 @@ export type RequestedRangeNotSatisfiableError = RangeNotSatisfiableError;
  * ```
  */
 export class ExpectationFailedError extends KitGeneralError {
-    /**
-     * Initializes a new instance of the ExpectationFailedError class.
-     * @param {string} [message] - The error message. Defaults to the HTTP status code description for 417.
-     * @param {unknown} [details] - Additional error details.
-     */
-    constructor(message?: string, details?: unknown) {
-        /* eslint-disable-next-line */
-        message =
-            message ??
-            /* eslint-disable-next-line */
-            String(getStatusDescription(STATUS_CODES.HTTP_CODE_417));
-        /* istanbul ignore next */
-        super(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_417 as number,
-            message,
-            details
-        );
-        nameError(
-            this,
-            "ExpectationFailedError",
-            ExpectationFailedError,
-            new.target
-        );
-    }
+  /**
+   * Initializes a new instance of the ExpectationFailedError class.
+   * @param {string} [message] - The error message. Defaults to the HTTP status code description for 417.
+   * @param {unknown} [details] - Additional error details.
+   */
+  constructor(message?: string, details?: unknown) {
+    /* eslint-disable-next-line */
+    message =
+      message ??
+      /* eslint-disable-next-line */
+      String(getStatusDescription(STATUS_CODES.HTTP_CODE_417));
+    /* istanbul ignore next */
+    super(
+      /* eslint-disable-next-line */
+      STATUS_CODES.HTTP_CODE_417 as number,
+      message,
+      details,
+    );
+    nameError(
+      this,
+      "ExpectationFailedError",
+      ExpectationFailedError,
+      new.target,
+    );
+  }
 }
 
 /**
@@ -841,26 +821,26 @@ export class ExpectationFailedError extends KitGeneralError {
  * ```
  */
 export class ImATeapotError extends KitGeneralError {
-    /**
-     * Initializes a new instance of the ImATeapotError class.
-     * @param {string} [message] - The error message. Defaults to the HTTP status code description for 418.
-     * @param {unknown} [details] - Additional error details.
-     */
-    constructor(message?: string, details?: unknown) {
-        /* eslint-disable-next-line */
-        message =
-            message ??
-            /* eslint-disable-next-line */
-            String(getStatusDescription(STATUS_CODES.HTTP_CODE_418));
-        /* istanbul ignore next */
-        super(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_418 as number,
-            message,
-            details
-        );
-        nameError(this, "ImATeapotError", ImATeapotError, new.target);
-    }
+  /**
+   * Initializes a new instance of the ImATeapotError class.
+   * @param {string} [message] - The error message. Defaults to the HTTP status code description for 418.
+   * @param {unknown} [details] - Additional error details.
+   */
+  constructor(message?: string, details?: unknown) {
+    /* eslint-disable-next-line */
+    message =
+      message ??
+      /* eslint-disable-next-line */
+      String(getStatusDescription(STATUS_CODES.HTTP_CODE_418));
+    /* istanbul ignore next */
+    super(
+      /* eslint-disable-next-line */
+      STATUS_CODES.HTTP_CODE_418 as number,
+      message,
+      details,
+    );
+    nameError(this, "ImATeapotError", ImATeapotError, new.target);
+  }
 }
 
 /**
@@ -873,31 +853,31 @@ export class ImATeapotError extends KitGeneralError {
  * ```
  */
 export class InsufficientSpaceOnResourceError extends KitGeneralError {
-    /**
-     * Initializes a new instance of the InsufficientSpaceOnResourceError class.
-     * @param {string} [message] - The error message. Defaults to the HTTP status code description for 419.
-     * @param {unknown} [details] - Additional error details.
-     */
-    constructor(message?: string, details?: unknown) {
-        /* eslint-disable-next-line */
-        message =
-            message ??
-            /* eslint-disable-next-line */
-            String(getStatusDescription(STATUS_CODES.HTTP_CODE_419));
-        /* istanbul ignore next */
-        super(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_419 as number,
-            message,
-            details
-        );
-        nameError(
-            this,
-            "InsufficientSpaceOnResourceError",
-            InsufficientSpaceOnResourceError,
-            new.target
-        );
-    }
+  /**
+   * Initializes a new instance of the InsufficientSpaceOnResourceError class.
+   * @param {string} [message] - The error message. Defaults to the HTTP status code description for 419.
+   * @param {unknown} [details] - Additional error details.
+   */
+  constructor(message?: string, details?: unknown) {
+    /* eslint-disable-next-line */
+    message =
+      message ??
+      /* eslint-disable-next-line */
+      String(getStatusDescription(STATUS_CODES.HTTP_CODE_419));
+    /* istanbul ignore next */
+    super(
+      /* eslint-disable-next-line */
+      STATUS_CODES.HTTP_CODE_419 as number,
+      message,
+      details,
+    );
+    nameError(
+      this,
+      "InsufficientSpaceOnResourceError",
+      InsufficientSpaceOnResourceError,
+      new.target,
+    );
+  }
 }
 
 /**
@@ -910,26 +890,26 @@ export class InsufficientSpaceOnResourceError extends KitGeneralError {
  * ```
  */
 export class MethodFailureError extends KitGeneralError {
-    /**
-     * Initializes a new instance of the MethodFailureError class.
-     * @param {string} [message] - The error message. Defaults to the HTTP status code description for 420.
-     * @param {unknown} [details] - Additional error details.
-     */
-    constructor(message?: string, details?: unknown) {
-        /* eslint-disable-next-line */
-        message =
-            message ??
-            /* eslint-disable-next-line */
-            String(getStatusDescription(STATUS_CODES.HTTP_CODE_420));
-        /* istanbul ignore next */
-        super(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_420 as number,
-            message,
-            details
-        );
-        nameError(this, "MethodFailureError", MethodFailureError, new.target);
-    }
+  /**
+   * Initializes a new instance of the MethodFailureError class.
+   * @param {string} [message] - The error message. Defaults to the HTTP status code description for 420.
+   * @param {unknown} [details] - Additional error details.
+   */
+  constructor(message?: string, details?: unknown) {
+    /* eslint-disable-next-line */
+    message =
+      message ??
+      /* eslint-disable-next-line */
+      String(getStatusDescription(STATUS_CODES.HTTP_CODE_420));
+    /* istanbul ignore next */
+    super(
+      /* eslint-disable-next-line */
+      STATUS_CODES.HTTP_CODE_420 as number,
+      message,
+      details,
+    );
+    nameError(this, "MethodFailureError", MethodFailureError, new.target);
+  }
 }
 
 /**
@@ -942,31 +922,31 @@ export class MethodFailureError extends KitGeneralError {
  * ```
  */
 export class MisdirectedRequestError extends KitGeneralError {
-    /**
-     * Initializes a new instance of the MisdirectedRequestError class.
-     * @param {string} [message] - The error message. Defaults to the HTTP status code description for 421.
-     * @param {unknown} [details] - Additional error details.
-     */
-    constructor(message?: string, details?: unknown) {
-        /* eslint-disable-next-line */
-        message =
-            message ??
-            /* eslint-disable-next-line */
-            String(getStatusDescription(STATUS_CODES.HTTP_CODE_421));
-        /* istanbul ignore next */
-        super(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_421 as number,
-            message,
-            details
-        );
-        nameError(
-            this,
-            "MisdirectedRequestError",
-            MisdirectedRequestError,
-            new.target
-        );
-    }
+  /**
+   * Initializes a new instance of the MisdirectedRequestError class.
+   * @param {string} [message] - The error message. Defaults to the HTTP status code description for 421.
+   * @param {unknown} [details] - Additional error details.
+   */
+  constructor(message?: string, details?: unknown) {
+    /* eslint-disable-next-line */
+    message =
+      message ??
+      /* eslint-disable-next-line */
+      String(getStatusDescription(STATUS_CODES.HTTP_CODE_421));
+    /* istanbul ignore next */
+    super(
+      /* eslint-disable-next-line */
+      STATUS_CODES.HTTP_CODE_421 as number,
+      message,
+      details,
+    );
+    nameError(
+      this,
+      "MisdirectedRequestError",
+      MisdirectedRequestError,
+      new.target,
+    );
+  }
 }
 
 /**
@@ -979,31 +959,31 @@ export class MisdirectedRequestError extends KitGeneralError {
  * ```
  */
 export class UnprocessableContentError extends KitGeneralError {
-    /**
-     * Initializes a new instance of the UnprocessableContentError class.
-     * @param {string} [message] - The error message. Defaults to the HTTP status code description for 422.
-     * @param {unknown} [details] - Additional error details.
-     */
-    constructor(message?: string, details?: unknown) {
-        /* eslint-disable-next-line */
-        message =
-            message ??
-            /* eslint-disable-next-line */
-            String(getStatusDescription(STATUS_CODES.HTTP_CODE_422));
-        /* istanbul ignore next */
-        super(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_422 as number,
-            message,
-            details
-        );
-        nameError(
-            this,
-            "UnprocessableContentError",
-            UnprocessableContentError,
-            new.target
-        );
-    }
+  /**
+   * Initializes a new instance of the UnprocessableContentError class.
+   * @param {string} [message] - The error message. Defaults to the HTTP status code description for 422.
+   * @param {unknown} [details] - Additional error details.
+   */
+  constructor(message?: string, details?: unknown) {
+    /* eslint-disable-next-line */
+    message =
+      message ??
+      /* eslint-disable-next-line */
+      String(getStatusDescription(STATUS_CODES.HTTP_CODE_422));
+    /* istanbul ignore next */
+    super(
+      /* eslint-disable-next-line */
+      STATUS_CODES.HTTP_CODE_422 as number,
+      message,
+      details,
+    );
+    nameError(
+      this,
+      "UnprocessableContentError",
+      UnprocessableContentError,
+      new.target,
+    );
+  }
 }
 
 /**
@@ -1024,26 +1004,26 @@ export type UnprocessableEntityError = UnprocessableContentError;
  * ```
  */
 export class LockedError extends KitGeneralError {
-    /**
-     * Initializes a new LockedError instance.
-     * @param {string} [message] - The error message. Defaults to the HTTP status code description for 423.
-     * @param {unknown} [details] - Additional error details.
-     */
-    constructor(message?: string, details?: unknown) {
-        /* eslint-disable-next-line */
-        message =
-            message ??
-            /* eslint-disable-next-line */
-            String(getStatusDescription(STATUS_CODES.HTTP_CODE_423));
-        /* istanbul ignore next */
-        super(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_423 as number,
-            message,
-            details
-        );
-        nameError(this, "LockedError", LockedError, new.target);
-    }
+  /**
+   * Initializes a new LockedError instance.
+   * @param {string} [message] - The error message. Defaults to the HTTP status code description for 423.
+   * @param {unknown} [details] - Additional error details.
+   */
+  constructor(message?: string, details?: unknown) {
+    /* eslint-disable-next-line */
+    message =
+      message ??
+      /* eslint-disable-next-line */
+      String(getStatusDescription(STATUS_CODES.HTTP_CODE_423));
+    /* istanbul ignore next */
+    super(
+      /* eslint-disable-next-line */
+      STATUS_CODES.HTTP_CODE_423 as number,
+      message,
+      details,
+    );
+    nameError(this, "LockedError", LockedError, new.target);
+  }
 }
 
 /**
@@ -1056,31 +1036,26 @@ export class LockedError extends KitGeneralError {
  * ```
  */
 export class FailedDependencyError extends KitGeneralError {
-    /**
-     * Initializes a new FailedDependencyError instance.
-     * @param {string} [message] - The error message. Defaults to the HTTP status code description for 424.
-     * @param {unknown} [details] - Additional error details.
-     */
-    constructor(message?: string, details?: unknown) {
-        /* eslint-disable-next-line */
-        message =
-            message ??
-            /* eslint-disable-next-line */
-            String(getStatusDescription(STATUS_CODES.HTTP_CODE_424));
-        /* istanbul ignore next */
-        super(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_424 as number,
-            message,
-            details
-        );
-        nameError(
-            this,
-            "FailedDependencyError",
-            FailedDependencyError,
-            new.target
-        );
-    }
+  /**
+   * Initializes a new FailedDependencyError instance.
+   * @param {string} [message] - The error message. Defaults to the HTTP status code description for 424.
+   * @param {unknown} [details] - Additional error details.
+   */
+  constructor(message?: string, details?: unknown) {
+    /* eslint-disable-next-line */
+    message =
+      message ??
+      /* eslint-disable-next-line */
+      String(getStatusDescription(STATUS_CODES.HTTP_CODE_424));
+    /* istanbul ignore next */
+    super(
+      /* eslint-disable-next-line */
+      STATUS_CODES.HTTP_CODE_424 as number,
+      message,
+      details,
+    );
+    nameError(this, "FailedDependencyError", FailedDependencyError, new.target);
+  }
 }
 
 /**
@@ -1093,26 +1068,26 @@ export class FailedDependencyError extends KitGeneralError {
  * ```
  */
 export class TooEarlyError extends KitGeneralError {
-    /**
-     * Initializes a new TooEarlyError instance.
-     * @param {string} [message] - The error message. Defaults to the HTTP status code description for 425.
-     * @param {unknown} [details] - Additional error details.
-     */
-    constructor(message?: string, details?: unknown) {
-        /* eslint-disable-next-line */
-        message =
-            message ??
-            /* eslint-disable-next-line */
-            String(getStatusDescription(STATUS_CODES.HTTP_CODE_425));
-        /* istanbul ignore next */
-        super(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_425 as number,
-            message,
-            details
-        );
-        nameError(this, "TooEarlyError", TooEarlyError, new.target);
-    }
+  /**
+   * Initializes a new TooEarlyError instance.
+   * @param {string} [message] - The error message. Defaults to the HTTP status code description for 425.
+   * @param {unknown} [details] - Additional error details.
+   */
+  constructor(message?: string, details?: unknown) {
+    /* eslint-disable-next-line */
+    message =
+      message ??
+      /* eslint-disable-next-line */
+      String(getStatusDescription(STATUS_CODES.HTTP_CODE_425));
+    /* istanbul ignore next */
+    super(
+      /* eslint-disable-next-line */
+      STATUS_CODES.HTTP_CODE_425 as number,
+      message,
+      details,
+    );
+    nameError(this, "TooEarlyError", TooEarlyError, new.target);
+  }
 }
 
 /**
@@ -1125,31 +1100,26 @@ export class TooEarlyError extends KitGeneralError {
  * ```
  */
 export class UpgradeRequiredError extends KitGeneralError {
-    /**
-     * Initializes a new UpgradeRequiredError instance.
-     * @param {string} [message] - The error message. Defaults to the HTTP status code description for 426.
-     * @param {unknown} [details] - Additional error details.
-     */
-    constructor(message?: string, details?: unknown) {
-        /* eslint-disable-next-line */
-        message =
-            message ??
-            /* eslint-disable-next-line */
-            String(getStatusDescription(STATUS_CODES.HTTP_CODE_426));
-        /* istanbul ignore next */
-        super(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_426 as number,
-            message,
-            details
-        );
-        nameError(
-            this,
-            "UpgradeRequiredError",
-            UpgradeRequiredError,
-            new.target
-        );
-    }
+  /**
+   * Initializes a new UpgradeRequiredError instance.
+   * @param {string} [message] - The error message. Defaults to the HTTP status code description for 426.
+   * @param {unknown} [details] - Additional error details.
+   */
+  constructor(message?: string, details?: unknown) {
+    /* eslint-disable-next-line */
+    message =
+      message ??
+      /* eslint-disable-next-line */
+      String(getStatusDescription(STATUS_CODES.HTTP_CODE_426));
+    /* istanbul ignore next */
+    super(
+      /* eslint-disable-next-line */
+      STATUS_CODES.HTTP_CODE_426 as number,
+      message,
+      details,
+    );
+    nameError(this, "UpgradeRequiredError", UpgradeRequiredError, new.target);
+  }
 }
 
 /**
@@ -1162,31 +1132,31 @@ export class UpgradeRequiredError extends KitGeneralError {
  * ```
  */
 export class PreconditionRequiredError extends KitGeneralError {
-    /**
-     * Initializes a new PreconditionRequiredError instance.
-     * @param {string} [message] - The error message. Defaults to the HTTP status code description for 428.
-     * @param {unknown} [details] - Additional error details.
-     */
-    constructor(message?: string, details?: unknown) {
-        /* eslint-disable-next-line */
-        message =
-            message ??
-            /* eslint-disable-next-line */
-            String(getStatusDescription(STATUS_CODES.HTTP_CODE_428));
-        /* istanbul ignore next */
-        super(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_428 as number,
-            message,
-            details
-        );
-        nameError(
-            this,
-            "PreconditionRequiredError",
-            PreconditionRequiredError,
-            new.target
-        );
-    }
+  /**
+   * Initializes a new PreconditionRequiredError instance.
+   * @param {string} [message] - The error message. Defaults to the HTTP status code description for 428.
+   * @param {unknown} [details] - Additional error details.
+   */
+  constructor(message?: string, details?: unknown) {
+    /* eslint-disable-next-line */
+    message =
+      message ??
+      /* eslint-disable-next-line */
+      String(getStatusDescription(STATUS_CODES.HTTP_CODE_428));
+    /* istanbul ignore next */
+    super(
+      /* eslint-disable-next-line */
+      STATUS_CODES.HTTP_CODE_428 as number,
+      message,
+      details,
+    );
+    nameError(
+      this,
+      "PreconditionRequiredError",
+      PreconditionRequiredError,
+      new.target,
+    );
+  }
 }
 
 /**
@@ -1199,31 +1169,26 @@ export class PreconditionRequiredError extends KitGeneralError {
  * ```
  */
 export class TooManyRequestsError extends KitGeneralError {
-    /**
-     * Initializes a new TooManyRequestsError instance.
-     * @param {string} [message] - The error message. Defaults to the HTTP status code description for 429.
-     * @param {unknown} [details] - Additional error details.
-     */
-    constructor(message?: string, details?: unknown) {
-        /* eslint-disable-next-line */
-        message =
-            message ??
-            /* eslint-disable-next-line */
-            String(getStatusDescription(STATUS_CODES.HTTP_CODE_429));
-        /* istanbul ignore next */
-        super(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_429 as number,
-            message,
-            details
-        );
-        nameError(
-            this,
-            "TooManyRequestsError",
-            TooManyRequestsError,
-            new.target
-        );
-    }
+  /**
+   * Initializes a new TooManyRequestsError instance.
+   * @param {string} [message] - The error message. Defaults to the HTTP status code description for 429.
+   * @param {unknown} [details] - Additional error details.
+   */
+  constructor(message?: string, details?: unknown) {
+    /* eslint-disable-next-line */
+    message =
+      message ??
+      /* eslint-disable-next-line */
+      String(getStatusDescription(STATUS_CODES.HTTP_CODE_429));
+    /* istanbul ignore next */
+    super(
+      /* eslint-disable-next-line */
+      STATUS_CODES.HTTP_CODE_429 as number,
+      message,
+      details,
+    );
+    nameError(this, "TooManyRequestsError", TooManyRequestsError, new.target);
+  }
 }
 
 /**
@@ -1236,31 +1201,31 @@ export class TooManyRequestsError extends KitGeneralError {
  * ```
  */
 export class RequestHeaderFieldsTooLargeError extends KitGeneralError {
-    /**
-     * Initializes a new RequestHeaderFieldsTooLargeError instance.
-     * @param {string} [message] - The error message. Defaults to the HTTP status code description for 431.
-     * @param {unknown} [details] - Additional error details.
-     */
-    constructor(message?: string, details?: unknown) {
-        /* eslint-disable-next-line */
-        message =
-            message ??
-            /* eslint-disable-next-line */
-            String(getStatusDescription(STATUS_CODES.HTTP_CODE_431));
-        /* istanbul ignore next */
-        super(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_431 as number,
-            message,
-            details
-        );
-        nameError(
-            this,
-            "RequestHeaderFieldsTooLargeError",
-            RequestHeaderFieldsTooLargeError,
-            new.target
-        );
-    }
+  /**
+   * Initializes a new RequestHeaderFieldsTooLargeError instance.
+   * @param {string} [message] - The error message. Defaults to the HTTP status code description for 431.
+   * @param {unknown} [details] - Additional error details.
+   */
+  constructor(message?: string, details?: unknown) {
+    /* eslint-disable-next-line */
+    message =
+      message ??
+      /* eslint-disable-next-line */
+      String(getStatusDescription(STATUS_CODES.HTTP_CODE_431));
+    /* istanbul ignore next */
+    super(
+      /* eslint-disable-next-line */
+      STATUS_CODES.HTTP_CODE_431 as number,
+      message,
+      details,
+    );
+    nameError(
+      this,
+      "RequestHeaderFieldsTooLargeError",
+      RequestHeaderFieldsTooLargeError,
+      new.target,
+    );
+  }
 }
 
 /**
@@ -1273,31 +1238,31 @@ export class RequestHeaderFieldsTooLargeError extends KitGeneralError {
  * ```
  */
 export class UnavailableForLegalReasonsError extends KitGeneralError {
-    /**
-     * Initializes a new UnavailableForLegalReasonsError instance.
-     * @param {string} [message] - The error message. Defaults to the HTTP status code description for 451.
-     * @param {unknown} [details] - Additional error details.
-     */
-    constructor(message?: string, details?: unknown) {
-        /* eslint-disable-next-line */
-        message =
-            message ??
-            /* eslint-disable-next-line */
-            String(getStatusDescription(STATUS_CODES.HTTP_CODE_451));
-        /* istanbul ignore next */
-        super(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_451 as number,
-            message,
-            details
-        );
-        nameError(
-            this,
-            "UnavailableForLegalReasonsError",
-            UnavailableForLegalReasonsError,
-            new.target
-        );
-    }
+  /**
+   * Initializes a new UnavailableForLegalReasonsError instance.
+   * @param {string} [message] - The error message. Defaults to the HTTP status code description for 451.
+   * @param {unknown} [details] - Additional error details.
+   */
+  constructor(message?: string, details?: unknown) {
+    /* eslint-disable-next-line */
+    message =
+      message ??
+      /* eslint-disable-next-line */
+      String(getStatusDescription(STATUS_CODES.HTTP_CODE_451));
+    /* istanbul ignore next */
+    super(
+      /* eslint-disable-next-line */
+      STATUS_CODES.HTTP_CODE_451 as number,
+      message,
+      details,
+    );
+    nameError(
+      this,
+      "UnavailableForLegalReasonsError",
+      UnavailableForLegalReasonsError,
+      new.target,
+    );
+  }
 }
 
 /**
@@ -1310,26 +1275,26 @@ export class UnavailableForLegalReasonsError extends KitGeneralError {
  * ```
  */
 export class InternalServerError extends KitGeneralError {
-    /**
-     * Initializes a new InternalServerErrorError instance.
-     * @param {string} [message] - The error message. Defaults to the HTTP status code description for 500.
-     * @param {unknown} [details] - Additional error details.
-     */
-    constructor(message?: string, details?: unknown) {
-        /* eslint-disable-next-line */
-        message =
-            message ??
-            /* eslint-disable-next-line */
-            String(getStatusDescription(STATUS_CODES.HTTP_CODE_500));
-        /* istanbul ignore next */
-        super(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_500 as number,
-            message,
-            details
-        );
-        nameError(this, "InternalServerError", InternalServerError, new.target);
-    }
+  /**
+   * Initializes a new InternalServerErrorError instance.
+   * @param {string} [message] - The error message. Defaults to the HTTP status code description for 500.
+   * @param {unknown} [details] - Additional error details.
+   */
+  constructor(message?: string, details?: unknown) {
+    /* eslint-disable-next-line */
+    message =
+      message ??
+      /* eslint-disable-next-line */
+      String(getStatusDescription(STATUS_CODES.HTTP_CODE_500));
+    /* istanbul ignore next */
+    super(
+      /* eslint-disable-next-line */
+      STATUS_CODES.HTTP_CODE_500 as number,
+      message,
+      details,
+    );
+    nameError(this, "InternalServerError", InternalServerError, new.target);
+  }
 }
 
 /**
@@ -1342,26 +1307,26 @@ export class InternalServerError extends KitGeneralError {
  * ```
  */
 export class NotImplementedError extends KitGeneralError {
-    /**
-     * Initializes a new NotImplementedError instance.
-     * @param {string} [message] - The error message. Defaults to the HTTP status code description for 501.
-     * @param {unknown} [details] - Additional error details.
-     */
-    constructor(message?: string, details?: unknown) {
-        /* eslint-disable-next-line */
-        message =
-            message ??
-            /* eslint-disable-next-line */
-            String(getStatusDescription(STATUS_CODES.HTTP_CODE_501));
-        /* istanbul ignore next */
-        super(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_501 as number,
-            message,
-            details
-        );
-        nameError(this, "NotImplementedError", NotImplementedError, new.target);
-    }
+  /**
+   * Initializes a new NotImplementedError instance.
+   * @param {string} [message] - The error message. Defaults to the HTTP status code description for 501.
+   * @param {unknown} [details] - Additional error details.
+   */
+  constructor(message?: string, details?: unknown) {
+    /* eslint-disable-next-line */
+    message =
+      message ??
+      /* eslint-disable-next-line */
+      String(getStatusDescription(STATUS_CODES.HTTP_CODE_501));
+    /* istanbul ignore next */
+    super(
+      /* eslint-disable-next-line */
+      STATUS_CODES.HTTP_CODE_501 as number,
+      message,
+      details,
+    );
+    nameError(this, "NotImplementedError", NotImplementedError, new.target);
+  }
 }
 
 /**
@@ -1374,26 +1339,26 @@ export class NotImplementedError extends KitGeneralError {
  * ```
  */
 export class BadGatewayError extends KitGeneralError {
-    /**
-     * Initializes a new BadGatewayError instance.
-     * @param {string} [message] - The error message. Defaults to the HTTP status code description for 502.
-     * @param {unknown} [details] - Additional error details.
-     */
-    constructor(message?: string, details?: unknown) {
-        /* eslint-disable-next-line */
-        message =
-            message ??
-            /* eslint-disable-next-line */
-            String(getStatusDescription(STATUS_CODES.HTTP_CODE_502));
-        /* istanbul ignore next */
-        super(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_502 as number,
-            message,
-            details
-        );
-        nameError(this, "BadGatewayError", BadGatewayError, new.target);
-    }
+  /**
+   * Initializes a new BadGatewayError instance.
+   * @param {string} [message] - The error message. Defaults to the HTTP status code description for 502.
+   * @param {unknown} [details] - Additional error details.
+   */
+  constructor(message?: string, details?: unknown) {
+    /* eslint-disable-next-line */
+    message =
+      message ??
+      /* eslint-disable-next-line */
+      String(getStatusDescription(STATUS_CODES.HTTP_CODE_502));
+    /* istanbul ignore next */
+    super(
+      /* eslint-disable-next-line */
+      STATUS_CODES.HTTP_CODE_502 as number,
+      message,
+      details,
+    );
+    nameError(this, "BadGatewayError", BadGatewayError, new.target);
+  }
 }
 
 /**
@@ -1406,31 +1371,31 @@ export class BadGatewayError extends KitGeneralError {
  * ```
  */
 export class ServiceUnavailableError extends KitGeneralError {
-    /**
-     * Initializes a new ServiceUnavailableError instance.
-     * @param {string} [message] - The error message. Defaults to the HTTP status code description for 503.
-     * @param {unknown} [details] - Additional error details.
-     */
-    constructor(message?: string, details?: unknown) {
-        /* eslint-disable-next-line */
-        message =
-            message ??
-            /* eslint-disable-next-line */
-            String(getStatusDescription(STATUS_CODES.HTTP_CODE_503));
-        /* istanbul ignore next */
-        super(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_503 as number,
-            message,
-            details
-        );
-        nameError(
-            this,
-            "ServiceUnavailableError",
-            ServiceUnavailableError,
-            new.target
-        );
-    }
+  /**
+   * Initializes a new ServiceUnavailableError instance.
+   * @param {string} [message] - The error message. Defaults to the HTTP status code description for 503.
+   * @param {unknown} [details] - Additional error details.
+   */
+  constructor(message?: string, details?: unknown) {
+    /* eslint-disable-next-line */
+    message =
+      message ??
+      /* eslint-disable-next-line */
+      String(getStatusDescription(STATUS_CODES.HTTP_CODE_503));
+    /* istanbul ignore next */
+    super(
+      /* eslint-disable-next-line */
+      STATUS_CODES.HTTP_CODE_503 as number,
+      message,
+      details,
+    );
+    nameError(
+      this,
+      "ServiceUnavailableError",
+      ServiceUnavailableError,
+      new.target,
+    );
+  }
 }
 
 /**
@@ -1443,26 +1408,26 @@ export class ServiceUnavailableError extends KitGeneralError {
  * ```
  */
 export class GatewayTimeoutError extends KitGeneralError {
-    /**
-     * Initializes a new GatewayTimeoutError instance.
-     * @param {string} [message] - The error message. Defaults to the HTTP status code description for 504.
-     * @param {unknown} [details] - Additional error details.
-     */
-    constructor(message?: string, details?: unknown) {
-        /* eslint-disable-next-line */
-        message =
-            message ??
-            /* eslint-disable-next-line */
-            String(getStatusDescription(STATUS_CODES.HTTP_CODE_504));
-        /* istanbul ignore next */
-        super(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_504 as number,
-            message,
-            details
-        );
-        nameError(this, "GatewayTimeoutError", GatewayTimeoutError, new.target);
-    }
+  /**
+   * Initializes a new GatewayTimeoutError instance.
+   * @param {string} [message] - The error message. Defaults to the HTTP status code description for 504.
+   * @param {unknown} [details] - Additional error details.
+   */
+  constructor(message?: string, details?: unknown) {
+    /* eslint-disable-next-line */
+    message =
+      message ??
+      /* eslint-disable-next-line */
+      String(getStatusDescription(STATUS_CODES.HTTP_CODE_504));
+    /* istanbul ignore next */
+    super(
+      /* eslint-disable-next-line */
+      STATUS_CODES.HTTP_CODE_504 as number,
+      message,
+      details,
+    );
+    nameError(this, "GatewayTimeoutError", GatewayTimeoutError, new.target);
+  }
 }
 
 /**
@@ -1475,31 +1440,31 @@ export class GatewayTimeoutError extends KitGeneralError {
  * ```
  */
 export class HttpVersionNotSupportedError extends KitGeneralError {
-    /**
-     * Initializes a new HttpVersionNotSupportedError instance.
-     * @param {string} [message] - The error message. Defaults to the HTTP status code description for 505.
-     * @param {unknown} [details] - Additional error details.
-     */
-    constructor(message?: string, details?: unknown) {
-        /* eslint-disable-next-line */
-        message =
-            message ??
-            /* eslint-disable-next-line */
-            String(getStatusDescription(STATUS_CODES.HTTP_CODE_505));
-        /* istanbul ignore next */
-        super(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_505 as number,
-            message,
-            details
-        );
-        nameError(
-            this,
-            "HttpVersionNotSupportedError",
-            HttpVersionNotSupportedError,
-            new.target
-        );
-    }
+  /**
+   * Initializes a new HttpVersionNotSupportedError instance.
+   * @param {string} [message] - The error message. Defaults to the HTTP status code description for 505.
+   * @param {unknown} [details] - Additional error details.
+   */
+  constructor(message?: string, details?: unknown) {
+    /* eslint-disable-next-line */
+    message =
+      message ??
+      /* eslint-disable-next-line */
+      String(getStatusDescription(STATUS_CODES.HTTP_CODE_505));
+    /* istanbul ignore next */
+    super(
+      /* eslint-disable-next-line */
+      STATUS_CODES.HTTP_CODE_505 as number,
+      message,
+      details,
+    );
+    nameError(
+      this,
+      "HttpVersionNotSupportedError",
+      HttpVersionNotSupportedError,
+      new.target,
+    );
+  }
 }
 
 /**
@@ -1512,31 +1477,31 @@ export class HttpVersionNotSupportedError extends KitGeneralError {
  * ```
  */
 export class VariantAlsoNegotiatesError extends KitGeneralError {
-    /**
-     * Initializes a new VariantAlsoNegotiatesError instance.
-     * @param {string} [message] - The error message. Defaults to the HTTP status code description for 506.
-     * @param {unknown} [details] - Additional error details.
-     */
-    constructor(message?: string, details?: unknown) {
-        /* eslint-disable-next-line */
-        message =
-            message ??
-            /* eslint-disable-next-line */
-            String(getStatusDescription(STATUS_CODES.HTTP_CODE_506));
-        /* istanbul ignore next */
-        super(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_506 as number,
-            message,
-            details
-        );
-        nameError(
-            this,
-            "VariantAlsoNegotiatesError",
-            VariantAlsoNegotiatesError,
-            new.target
-        );
-    }
+  /**
+   * Initializes a new VariantAlsoNegotiatesError instance.
+   * @param {string} [message] - The error message. Defaults to the HTTP status code description for 506.
+   * @param {unknown} [details] - Additional error details.
+   */
+  constructor(message?: string, details?: unknown) {
+    /* eslint-disable-next-line */
+    message =
+      message ??
+      /* eslint-disable-next-line */
+      String(getStatusDescription(STATUS_CODES.HTTP_CODE_506));
+    /* istanbul ignore next */
+    super(
+      /* eslint-disable-next-line */
+      STATUS_CODES.HTTP_CODE_506 as number,
+      message,
+      details,
+    );
+    nameError(
+      this,
+      "VariantAlsoNegotiatesError",
+      VariantAlsoNegotiatesError,
+      new.target,
+    );
+  }
 }
 
 /**
@@ -1549,31 +1514,31 @@ export class VariantAlsoNegotiatesError extends KitGeneralError {
  * ```
  */
 export class InsufficientStorageError extends KitGeneralError {
-    /**
-     * Initializes a new InsufficientStorageError instance.
-     * @param {string} [message] - The error message. Defaults to the HTTP status code description for 507.
-     * @param {unknown} [details] - Additional error details.
-     */
-    constructor(message?: string, details?: unknown) {
-        /* eslint-disable-next-line */
-        message =
-            message ??
-            /* eslint-disable-next-line */
-            String(getStatusDescription(STATUS_CODES.HTTP_CODE_507));
-        /* istanbul ignore next */
-        super(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_507 as number,
-            message,
-            details
-        );
-        nameError(
-            this,
-            "InsufficientStorageError",
-            InsufficientStorageError,
-            new.target
-        );
-    }
+  /**
+   * Initializes a new InsufficientStorageError instance.
+   * @param {string} [message] - The error message. Defaults to the HTTP status code description for 507.
+   * @param {unknown} [details] - Additional error details.
+   */
+  constructor(message?: string, details?: unknown) {
+    /* eslint-disable-next-line */
+    message =
+      message ??
+      /* eslint-disable-next-line */
+      String(getStatusDescription(STATUS_CODES.HTTP_CODE_507));
+    /* istanbul ignore next */
+    super(
+      /* eslint-disable-next-line */
+      STATUS_CODES.HTTP_CODE_507 as number,
+      message,
+      details,
+    );
+    nameError(
+      this,
+      "InsufficientStorageError",
+      InsufficientStorageError,
+      new.target,
+    );
+  }
 }
 
 /**
@@ -1586,26 +1551,26 @@ export class InsufficientStorageError extends KitGeneralError {
  * ```
  */
 export class LoopDetectedError extends KitGeneralError {
-    /**
-     * Initializes a new LoopDetectedError instance.
-     * @param {string} [message] - The error message. Defaults to the HTTP status code description for 508.
-     * @param {unknown} [details] - Additional error details.
-     */
-    constructor(message?: string, details?: unknown) {
-        /* eslint-disable-next-line */
-        message =
-            message ??
-            /* eslint-disable-next-line */
-            String(getStatusDescription(STATUS_CODES.HTTP_CODE_508));
-        /* istanbul ignore next */
-        super(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_508 as number,
-            message,
-            details
-        );
-        nameError(this, "LoopDetectedError", LoopDetectedError, new.target);
-    }
+  /**
+   * Initializes a new LoopDetectedError instance.
+   * @param {string} [message] - The error message. Defaults to the HTTP status code description for 508.
+   * @param {unknown} [details] - Additional error details.
+   */
+  constructor(message?: string, details?: unknown) {
+    /* eslint-disable-next-line */
+    message =
+      message ??
+      /* eslint-disable-next-line */
+      String(getStatusDescription(STATUS_CODES.HTTP_CODE_508));
+    /* istanbul ignore next */
+    super(
+      /* eslint-disable-next-line */
+      STATUS_CODES.HTTP_CODE_508 as number,
+      message,
+      details,
+    );
+    nameError(this, "LoopDetectedError", LoopDetectedError, new.target);
+  }
 }
 
 /**
@@ -1618,26 +1583,26 @@ export class LoopDetectedError extends KitGeneralError {
  * ```
  */
 export class NotExtendedError extends KitGeneralError {
-    /**
-     * Initializes a new NotExtendedError instance.
-     * @param {string} [message] - The error message. Defaults to the HTTP status code description for 510.
-     * @param {unknown} [details] - Additional error details.
-     */
-    constructor(message?: string, details?: unknown) {
-        /* eslint-disable-next-line */
-        message =
-            message ??
-            /* eslint-disable-next-line */
-            String(getStatusDescription(STATUS_CODES.HTTP_CODE_510));
-        /* istanbul ignore next */
-        super(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_510 as number,
-            message,
-            details
-        );
-        nameError(this, "NotExtendedError", NotExtendedError, new.target);
-    }
+  /**
+   * Initializes a new NotExtendedError instance.
+   * @param {string} [message] - The error message. Defaults to the HTTP status code description for 510.
+   * @param {unknown} [details] - Additional error details.
+   */
+  constructor(message?: string, details?: unknown) {
+    /* eslint-disable-next-line */
+    message =
+      message ??
+      /* eslint-disable-next-line */
+      String(getStatusDescription(STATUS_CODES.HTTP_CODE_510));
+    /* istanbul ignore next */
+    super(
+      /* eslint-disable-next-line */
+      STATUS_CODES.HTTP_CODE_510 as number,
+      message,
+      details,
+    );
+    nameError(this, "NotExtendedError", NotExtendedError, new.target);
+  }
 }
 
 /**
@@ -1650,29 +1615,29 @@ export class NotExtendedError extends KitGeneralError {
  * ```
  */
 export class NetworkAuthenticationRequiredError extends KitGeneralError {
-    /**
-     * Initializes a new NetworkAuthenticationRequiredError instance.
-     * @param {string} [message] - The error message. Defaults to the HTTP status code description for 511.
-     * @param {unknown} [details] - Additional error details.
-     */
-    constructor(message?: string, details?: unknown) {
-        /* eslint-disable-next-line */
-        message =
-            message ??
-            /* eslint-disable-next-line */
-            String(getStatusDescription(STATUS_CODES.HTTP_CODE_511));
-        /* istanbul ignore next */
-        super(
-            /* eslint-disable-next-line */
-            STATUS_CODES.HTTP_CODE_511 as number,
-            message,
-            details
-        );
-        nameError(
-            this,
-            "NetworkAuthenticationRequiredError",
-            NetworkAuthenticationRequiredError,
-            new.target
-        );
-    }
+  /**
+   * Initializes a new NetworkAuthenticationRequiredError instance.
+   * @param {string} [message] - The error message. Defaults to the HTTP status code description for 511.
+   * @param {unknown} [details] - Additional error details.
+   */
+  constructor(message?: string, details?: unknown) {
+    /* eslint-disable-next-line */
+    message =
+      message ??
+      /* eslint-disable-next-line */
+      String(getStatusDescription(STATUS_CODES.HTTP_CODE_511));
+    /* istanbul ignore next */
+    super(
+      /* eslint-disable-next-line */
+      STATUS_CODES.HTTP_CODE_511 as number,
+      message,
+      details,
+    );
+    nameError(
+      this,
+      "NetworkAuthenticationRequiredError",
+      NetworkAuthenticationRequiredError,
+      new.target,
+    );
+  }
 }

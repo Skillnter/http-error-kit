@@ -15,16 +15,15 @@ import { ClassConstructor } from "../types/class-constructor.type";
  * @internal
  */
 export const nameError = (
-    error: Error,
-    name: string,
-    ownClass: ClassConstructor,
-    newTarget: ClassConstructor
+  error: Error,
+  name: string,
+  ownClass: ClassConstructor,
+  newTarget: ClassConstructor,
 ): void => {
-    Object.defineProperty(error, "name", {
-        value:
-            newTarget === ownClass || !newTarget.name ? name : newTarget.name,
-        writable: true,
-        configurable: true,
-        enumerable: false,
-    });
+  Object.defineProperty(error, "name", {
+    value: newTarget === ownClass || !newTarget.name ? name : newTarget.name,
+    writable: true,
+    configurable: true,
+    enumerable: false,
+  });
 };
