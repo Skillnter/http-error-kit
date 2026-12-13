@@ -92,7 +92,7 @@
     - [23. Unprocessable Content Error](#23-unprocessable-content-error)
     - [24. Locked Error](#24-locked-error)
     - [25. Failed Dependency Error](#25-failed-dependency-error)
-    - [26. Too Early Error](#27-too-early-error)
+    - [26. Too Early Error](#26-too-early-error)
     - [27. Upgrade Required Error](#27-upgrade-required-error)
     - [28. Precondition Required Error](#28-precondition-required-error)
     - [29. Too Many Requests Error](#29-too-many-requests-error)

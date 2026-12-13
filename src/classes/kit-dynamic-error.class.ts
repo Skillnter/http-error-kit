@@ -36,6 +36,16 @@ const installBrand = (): void => {
 };
 
 /**
+ * Each root-class error's raw inputs and `setFormatter()` formatter. They live
+ * here rather than in private fields: TypeScript treats a class with private
+ * members as nominal, so KitDynamicError's would clash with KitHttpError's and
+ * KitGeneralError's, and `isKitError(err)` or `err instanceof KitHttpError`
+ * would narrow a `NotFoundError` to `never`.
+ */
+const rawInputsOf = new WeakMap<object, IRawInput>();
+const instanceFormatterOf = new WeakMap<object, IFormatter>();
+
+/**
  * Base of the root classes (`NotFoundError` and the others imported from
  * "http-error-kit"). Each error takes its kind from the configuration when it is
  * created, as in 1.x:
@@ -87,18 +97,6 @@ export class KitDynamicError extends Error implements IKitError {
   headers?: Record<string, string>;
 
   /**
-   * Formatter set with `setFormatter()`, which overrides the global one.
-   * @private
-   */
-  private instanceFormatter?: IFormatter;
-
-  /**
-   * The raw input data associated with this instance.
-   * @private
-   */
-  private rawInputs: IRawInput;
-
-  /**
    * @param {number} statusCode - The HTTP status code.
    * @param {string} name - The class name, for `name` and stack traces.
    * @param {string} [message] - The message. Defaults to the status phrase.
@@ -123,11 +121,11 @@ export class KitDynamicError extends Error implements IKitError {
     const kind: KitErrorKind = config.useKitHttpErrors ? "http" : "general";
     dynamicErrorKinds.set(this, kind);
     if (kind === "http") {
-      this.rawInputs = { statusCode, message: text, details, args };
+      rawInputsOf.set(this, { statusCode, message: text, details, args });
       applyHttpInputs(this, config.formatter, statusCode, text, details, args);
     } else {
       // KitGeneralError takes no formatter arguments.
-      this.rawInputs = { statusCode, message: text, details, args: [] };
+      rawInputsOf.set(this, { statusCode, message: text, details, args: [] });
       this.statusCode = statusCode;
       this.message = text;
       this.details = details;
@@ -146,7 +144,7 @@ export class KitDynamicError extends Error implements IKitError {
    * @returns {IRawInput} The raw input data associated with this instance.
    */
   getInputs(): IRawInput {
-    return this.rawInputs;
+    return rawInputsOf.get(this) as IRawInput;
   }
 
   /**
@@ -155,8 +153,8 @@ export class KitDynamicError extends Error implements IKitError {
    * @returns {this} The current instance for method chaining.
    */
   setFormatter(formatter: IFormatter): this {
-    this.instanceFormatter = formatter;
-    const { statusCode, message, details, args } = this.rawInputs;
+    instanceFormatterOf.set(this, formatter);
+    const { statusCode, message, details, args } = this.getInputs();
     applyHttpInputs(this, formatter, statusCode, message, details, args);
     return this;
   }
@@ -168,8 +166,9 @@ export class KitDynamicError extends Error implements IKitError {
    * @returns {unknown} A JSON-compatible representation of this error.
    */
   toJSON(): unknown {
-    const { statusCode, message, details, args } = this.rawInputs;
-    if (dynamicErrorKinds.get(this) === "general" && !this.instanceFormatter) {
+    const { statusCode, message, details, args } = this.getInputs();
+    const instanceFormatter = instanceFormatterOf.get(this);
+    if (dynamicErrorKinds.get(this) === "general" && !instanceFormatter) {
       // As KitGeneralError: the instance's own fields.
       return {
         statusCode: this.statusCode,
@@ -178,7 +177,7 @@ export class KitDynamicError extends Error implements IKitError {
       };
     }
     // As KitHttpError: its own formatter, then the global one, then the inputs.
-    const formatter = this.instanceFormatter ?? sharedConfig().formatter;
+    const formatter = instanceFormatter ?? sharedConfig().formatter;
     if (formatter) {
       return formatter(statusCode, message, details, ...args);
     }
@@ -218,7 +217,7 @@ export class KitDynamicError extends Error implements IKitError {
   toResponse(init?: ResponseInit): Response {
     return toFetchResponse(
       this.toJSON(),
-      this.rawInputs.statusCode,
+      this.getInputs().statusCode,
       this.headers,
       init,
     );
