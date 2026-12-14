@@ -530,7 +530,7 @@ throw new TooManyRequestsError("Rate limit exceeded").setHeaders({
 });
 ```
 
-Headers set on the error are automatically forwarded when calling `toResponse()` and are integrated by `@wthek/*` middlewares.
+Headers set on the error are automatically forwarded when calling `toResponse()` and are integrated by `@wthek/*` middlewares. A header that can't be sent (an invalid name, or a value with a line break or NUL) is left out, as `serializeKitError()` does, so building the error response never throws because of it.
 
 ## Migrating from 1.x
 

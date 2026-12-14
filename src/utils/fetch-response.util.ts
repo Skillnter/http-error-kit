@@ -1,3 +1,5 @@
+import { stringHeaders } from "./serialize.util";
+
 /**
  * Whether a response body has the three required RFC 9457 Problem Details members.
  * @param {unknown} body - The response body.
@@ -14,7 +16,9 @@ export const isProblemDetailsBody = (body: unknown): boolean =>
 /**
  * Builds a Fetch API `Response` for an error body: JSON, with the Problem Details
  * content type when the body is Problem Details, then the error's headers, then
- * the caller's.
+ * the caller's. Error headers that can't be sent (an invalid name, a value with
+ * CR, LF or NUL) are left out, as `serializeKitError` does, so building the
+ * error response never throws because of them.
  * @param {unknown} body - The body, sent as JSON.
  * @param {number} status - The status code.
  * @param {Record<string, string> | undefined} errorHeaders - The error's headers.
@@ -42,7 +46,7 @@ export const toFetchResponse = (
       ? "application/problem+json"
       : "application/json",
   );
-  for (const extra of [errorHeaders, init?.headers]) {
+  for (const extra of [stringHeaders(errorHeaders), init?.headers]) {
     if (extra) {
       new Headers(extra).forEach((value, key) => {
         headers.set(key, value);

@@ -218,6 +218,28 @@ describe("Root classes", () => {
       });
     });
 
+    it("toResponse leaves out headers that can't be sent, instead of throwing", async () => {
+      for (const error of [
+        new UnauthorizedError("Sign in"),
+        new KitHttpError(401, "Sign in"),
+        new KitGeneralError(401, "Sign in"),
+      ]) {
+        error.setHeaders({
+          "WWW-Authenticate": "Bearer",
+          "Bad Name": "x",
+          "X-Split": "a\r\nSet-Cookie: s=1",
+          "X-Nul": "a\0b",
+        });
+        const response = error.toResponse();
+        expect(response.status).toBe(401);
+        expect([...response.headers.keys()].sort()).toEqual([
+          "content-type",
+          "www-authenticate",
+        ]);
+        expect(response.headers.get("www-authenticate")).toBe("Bearer");
+      }
+    });
+
     it("setFormatter formats one error, of either kind", () => {
       const general = new NotFoundError("x").setFormatter((s, m) => ({
         code: s,
