@@ -42,6 +42,7 @@ app.get("/users/:id", (req, res) => {
 // Centralized error handler: status, headers, content type and body for any thrown value.
 // Unknown errors become a 500 that reveals nothing; framework 4xx errors keep their status.
 app.use((err, req, res, next) => {
+  if (res.headersSent) return next(err); // the response has started: let Express end it
   const out = serializeKitError(err, { handleUnknownErrors: true });
   res.status(out.status).set(out.headers).type(out.contentType).send(JSON.stringify(out.body));
 });

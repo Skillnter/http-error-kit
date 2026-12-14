@@ -140,6 +140,8 @@ app.get("/users/:id", (req, res) => {
 
 // Global error handler middleware
 app.use((err, req, res, next) => {
+  // Once the response has started, only Express can end it.
+  if (res.headersSent) return next(err);
   const out = serializeKitError(err, { handleUnknownErrors: true });
   res
     .status(out.status)
