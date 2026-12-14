@@ -1745,13 +1745,20 @@ The original author of the project is [Himanshu Bansal][skillnter]
 
 Available as part of the [Tidelift Subscription](https://tidelift.com/subscription/pkg/npm-http-error-kit?utm_source=npm-http-error-kit&utm_medium=referral&utm_campaign=enterprise). Tidelift gives you commercial support and maintenance for the open-source dependencies you use, and pays the maintainers of the exact packages you depend on.
 
-## Donations
+## Sponsorship & Support
 
-**This is all voluntary work**, so if you want to support my efforts you can
+`http-error-kit` is free and open source. If it saves you time, here is how you can support its development.
 
+### For companies
+
+- **Sponsor the project:** [GitHub Sponsors](https://github.com/sponsors/Skillnter). Company sponsors get their logo in this README.
+- **Enterprise support:** available as part of the [Tidelift Subscription](https://tidelift.com/funding/github/npm/http-error-kit). Tidelift gives you commercial support and maintenance for the open-source dependencies you use, and pays the maintainers of the exact packages you depend on.
+
+### For individuals
+
+- [GitHub Sponsors](https://github.com/sponsors/Skillnter)
 - [Buy Me A Coffee](https://www.buymeacoffee.com/skillnter)
-- [Paypal](https://www.paypal.me/skillnte)
-- [GitHub Sponsor](https://github.com/sponsors/Skillnter)
+- [PayPal](https://www.paypal.me/skillnte)
 - [Patreon](https://www.patreon.com/skillnter)
 - [Open Collective](https://opencollective.com/skillnter)
 
