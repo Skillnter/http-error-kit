@@ -39,6 +39,9 @@ export const stringHeaders = (value: unknown): Record<string, string> => {
         HEADER_NAME.test(name) &&
         !FORBIDDEN_HEADER_VALUE.test(header)
       ) {
+        // A header name (a token) from the error's own keys; assigning a string
+        // to __proto__ is a no-op, so it can't change the prototype
+        // eslint-disable-next-line security/detect-object-injection
         headers[name] = header;
       }
     }

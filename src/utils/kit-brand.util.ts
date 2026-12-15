@@ -13,6 +13,8 @@ export const kitErrorKind = (value: unknown): KitErrorKind | undefined => {
   if (typeof value !== "object" || value === null) {
     return undefined;
   }
+  // KIT_ERROR_BRAND is a constant symbol, not input
+  // eslint-disable-next-line security/detect-object-injection
   const kind = (value as { [KIT_ERROR_BRAND]?: unknown })[KIT_ERROR_BRAND];
   return kind === "http" || kind === "general" ? kind : undefined;
 };

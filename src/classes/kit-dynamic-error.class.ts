@@ -28,7 +28,7 @@ const installBrand = (): void => {
     brandInstalled = true;
     Object.defineProperty(KitDynamicError.prototype, KIT_ERROR_BRAND, {
       configurable: true,
-      get(this: object): KitErrorKind | undefined {
+      get(): KitErrorKind | undefined {
         return dynamicErrorKinds.get(this);
       },
     });
@@ -106,7 +106,8 @@ export class KitDynamicError extends Error implements IKitError {
   constructor(
     statusCode: number,
     name: string,
-    message: string | undefined,
+    // null too: JavaScript callers can pass it
+    message: string | null | undefined,
     details: unknown,
     args: unknown[],
   ) {
@@ -144,7 +145,7 @@ export class KitDynamicError extends Error implements IKitError {
    * @returns {IRawInput} The raw input data associated with this instance.
    */
   getInputs(): IRawInput {
-    return rawInputsOf.get(this) as IRawInput;
+    return rawInputsOf.get(this)!;
   }
 
   /**

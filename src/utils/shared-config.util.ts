@@ -12,9 +12,12 @@ export const sharedConfig = (): IKitSharedConfig => {
   const holder = globalThis as unknown as {
     [SHARED_CONFIG_KEY]?: IKitSharedConfig;
   };
+  // SHARED_CONFIG_KEY is a constant symbol, not input
+  // eslint-disable-next-line security/detect-object-injection
   let config = holder[SHARED_CONFIG_KEY];
   if (!config) {
     config = { formatter: undefined, useKitHttpErrors: false };
+    // eslint-disable-next-line security/detect-object-injection
     holder[SHARED_CONFIG_KEY] = config;
   }
   return config;

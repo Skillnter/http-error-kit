@@ -87,6 +87,9 @@ export class KitHttpError extends Error {
    * created by the ES module build and checked by the CommonJS build, or the reverse).
    * @internal
    */
+  // A getter, not a readonly field: a field would be an own property, which
+  // { ...err } and Object.assign() copy, so a plain copy would pass isKitHttpError().
+  // eslint-disable-next-line @typescript-eslint/class-literal-property-style
   get [KIT_ERROR_BRAND](): "http" {
     return "http";
   }
@@ -336,9 +339,41 @@ export const isKitError = (
  * //   title: "Not Found", status: 404, detail: "User 42 not found", userId: "42" }
  * ```
  */
+/**
+ * Adds an object `details` to a Problem Details object: its members become
+ * extension members (except the standard ones, `issues` and `__proto__`), and
+ * an `issues` array becomes `invalidParams`.
+ * @param {IRfcProblemDetails} problem - The Problem Details object to add to.
+ * @param {object} details - The error's details.
+ * @returns {void} Does not return a value.
+ */
+const addDetailsObject = (
+  problem: IRfcProblemDetails,
+  details: object,
+): void => {
+  for (const [key, value] of Object.entries(details)) {
+    if (
+      !PROBLEM_DETAILS_MEMBERS.has(key) &&
+      key !== "issues" &&
+      key !== "__proto__"
+    ) {
+      // The key is an own key of details, and __proto__ is excluded above
+      // eslint-disable-next-line security/detect-object-injection
+      problem[key] = value;
+    }
+  }
+  const { issues } = details as { issues?: unknown };
+  if (Array.isArray(issues)) {
+    problem.invalidParams = issues;
+  } else if (issues !== undefined) {
+    problem.issues = issues;
+  }
+};
+
 export const problemDetailsFormatter: IFormatter = (
   statusCode: number,
-  message: string,
+  // null too: JavaScript code can call the formatter directly
+  message: string | null | undefined,
   details?: unknown,
   ...args: unknown[]
 ): IRfcProblemDetails => {
@@ -364,21 +399,7 @@ export const problemDetailsFormatter: IFormatter = (
   if (Array.isArray(details)) {
     problem.invalidParams = details;
   } else if (typeof details === "object" && details !== null) {
-    for (const [key, value] of Object.entries(details)) {
-      if (
-        !PROBLEM_DETAILS_MEMBERS.has(key) &&
-        key !== "issues" &&
-        key !== "__proto__"
-      ) {
-        problem[key] = value;
-      }
-    }
-    const { issues } = details as { issues?: unknown };
-    if (Array.isArray(issues)) {
-      problem.invalidParams = issues;
-    } else if (issues !== undefined) {
-      problem.issues = issues;
-    }
+    addDetailsObject(problem, details);
   }
 
   if (typeof firstArg === "string") {

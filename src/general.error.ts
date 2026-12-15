@@ -55,6 +55,9 @@ export class KitGeneralError extends Error {
    * created by the ES module build and checked by the CommonJS build, or the reverse).
    * @internal
    */
+  // A getter, not a readonly field: a field would be an own property, which
+  // { ...err } and Object.assign() copy, so a plain copy would pass isKitGeneralError().
+  // eslint-disable-next-line @typescript-eslint/class-literal-property-style
   get [KIT_ERROR_BRAND](): "general" {
     return "general";
   }
