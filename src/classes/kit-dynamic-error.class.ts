@@ -145,7 +145,16 @@ export class KitDynamicError extends Error implements IKitError {
    * @returns {IRawInput} The raw input data associated with this instance.
    */
   getInputs(): IRawInput {
-    return rawInputsOf.get(this)!;
+    // The constructor always records them; an object that skipped it
+    // (Object.create(NotFoundError.prototype)) gets them from its own fields.
+    return (
+      rawInputsOf.get(this) ?? {
+        statusCode: this.statusCode,
+        message: this.message,
+        details: this.details,
+        args: [],
+      }
+    );
   }
 
   /**

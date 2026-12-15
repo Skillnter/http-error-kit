@@ -157,6 +157,21 @@ describe("Root classes", () => {
       });
     });
 
+    it("returns inputs from its own fields for an object the constructor didn't build", () => {
+      const error = Object.create(NotFoundError.prototype) as NotFoundError;
+      Object.assign(error, {
+        statusCode: 404,
+        message: "m",
+        details: { a: 1 },
+      });
+      expect(error.getInputs()).toEqual({
+        statusCode: 404,
+        message: "m",
+        details: { a: 1 },
+        args: [],
+      });
+    });
+
     it("a general-kind error ignores formatter arguments, like KitGeneralError", () => {
       const error = new NotFoundError("x", undefined, { traceId: "t" });
       expect(error.getInputs()).toEqual({
